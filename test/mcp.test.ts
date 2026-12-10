@@ -104,14 +104,51 @@ return (await describeTool("mcp__demo__add")).includes("a?: number");`,
 		const tools = [fake("mcp__big__a", 400), fake("mcp__big__b", 5), fake("mcp__small__c", 5), fake("mcp__small__d", 5)];
 		const namespaceOf = (name: string) => ({ name: name.split("__")[1], description: `about ${name.split("__")[1]}` });
 		const all = createCodemodeDescription(tools, { namespaceOf, inlineBudget: 10_000 });
-		assert.match(all, /all 4 listed/);
+		for (const name of tools.map((tool) => tool.name)) assert.ok(all.includes(`### \`${name}\``), name);
 		const tight = createCodemodeDescription(tools, { namespaceOf, inlineBudget: 200, deferred: new Set(["mcp__small__d"]) });
-		assert.match(tight, /2 of 4 listed/);
-		assert.match(tight, /## big \(2 tools, 1 shown\)\nabout big/);
-		assert.match(tight, /## small \(2 tools, 1 shown\)/);
-		assert.match(tight, /mcp__big__b/);
+		assert.match(tight, /- big: about big\n\n### `mcp__big__b`/);
+		assert.match(tight, /- small: about small\n\n### `mcp__small__c`/);
 		assert.doesNotMatch(tight, /### `mcp__big__a`/);
-		assert.match(tight, /searchTools\(query\)/);
+		assert.doesNotMatch(tight, /mcp__small__d/);
+		assert.match(tight, /await api\(/);
+	});
+
+	it("codemode scripts look tools and namespaces up with api()", async (t) => {
+		const { client, tools } = await inMemoryTools();
+		t.after(() => client.close());
+		const instructions = "Demo server rules:\nadds and fails on request.\nmore detail.";
+		const codemode = createCodemodeTool(tools, {
+			namespaceOf: () => ({ name: "demo", description: "adds and fails on request.", instructions }),
+		});
+		const result = await codemode.execute("1", {
+			code: `text(await api("demo")); text(JSON.stringify(await describeNamespace("demo")));`,
+		});
+		assert.equal(result.isError, undefined);
+		const [api, namespace] = result.content.slice(1).map((block) => (block.type === "text" ? block.text : ""));
+		assert.match(api, /mcp__demo__add/);
+		assert.match(api, /mcp__demo__boom/);
+		assert.equal(JSON.parse(namespace).instructions, instructions);
+	});
+
+	it("tool_search skips tools whose parameter names providers reject", async () => {
+		const tool = (name: string, property: string) => ({
+			name,
+			label: name,
+			description: "find records",
+			parameters: { type: "object", properties: { [property]: { type: "string" } } } as any,
+			execute: async () => ({ content: [], details: undefined }),
+		});
+		const held = new Set<string>();
+		const search = createToolSearchTool(
+			[tool("mcp__db__find", "query"), tool("mcp__db__vector_find", "$vectorSearch")],
+			() => ({ name: "db" }),
+			() => held,
+			(added) => {
+				for (const loaded of added) held.add(loaded.name);
+			},
+		);
+		await search.execute("1", { query: "find records" });
+		assert.deepEqual([...held], ["mcp__db__find"]);
 	});
 
 	it("tool_search loads BM25 matches it isn't already holding", async (t) => {

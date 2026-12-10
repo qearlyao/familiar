@@ -49,7 +49,7 @@ interval_minutes = 240
 # MCP servers. Each becomes a set of tools named "mcp__<server>__<tool>".
 # exposure picks how the agent reaches them (codemode scripts reach all of them):
 #   "codemode" (default)  listed in codemode's description, within its 3000-token budget
-#   "codemode-deferred"   left out of the listing; scripts find them with searchTools()
+#   "codemode-deferred"   left out of the listing; scripts find them with api()
 #   "deferred"            declared only once tool_search loads them
 #   "direct"              declared in every request; for small, always-used servers
 # [mcp.servers.filesystem]

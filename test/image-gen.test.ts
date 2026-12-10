@@ -101,6 +101,20 @@ describe("image_gen helpers", () => {
 		assert.equal(model.baseUrl, "https://openrouter.ai/api/v1");
 	});
 
+	it("keeps OpenRouter models on its Image API even where pi-ai's catalog picks chat completions", async (t) => {
+		const config = await configWithDataDir(t, "/workspace/data", {
+			imageGen: { model: "openrouter/google/gemini-3-pro-image" },
+		});
+
+		const model = resolveImageModel(config, {
+			provider: "openrouter",
+			id: "google/gemini-3-pro-image",
+			key: "openrouter/google/gemini-3-pro-image",
+		});
+
+		assert.equal(model.api, "openrouter-images");
+	});
+
 	it("prefers a provider/model wire style over the provider-wide one", async (t) => {
 		const config = await configWithDataDir(t, "/workspace/data", {
 			imageGen: {

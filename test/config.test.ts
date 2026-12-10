@@ -999,8 +999,8 @@ compat = { thinking_format = "chat-template", chat_template_kwargs = { enable_th
 		],
 		[
 			"compat for an api without compat settings",
-			'api = "google-generative-ai"\ncompat = { supports_store = false }',
-			/Config value models\.providers\.proxy\.compat is not supported for api "google-generative-ai"/,
+			'api = "google-interactions"\ncompat = { supports_store = false }',
+			/Config value models\.providers\.proxy\.compat is not supported for api "google-interactions"/,
 		],
 	] as const) {
 		it(`rejects ${name}`, async (t) => {

@@ -9,6 +9,7 @@ import {
 	createReadTool,
 	createWriteTool,
 } from "@earendil-works/pi-coding-agent";
+import { isMcpInputSchemaDeclarable } from "@earendil-works/pi-mcp";
 import { BUILTIN_TOOLS, MCP_EXPOSURES } from "../config/enums.js";
 import type { Config, ToolReach } from "../config/index.js";
 import type { ChatLogRecord, StoredAttachment } from "../conversation/chat-log.js";
@@ -96,7 +97,12 @@ export function createFamiliarTools(ctx: ToolContext): AgentTool<any>[] {
 		...ctx.memory.memoryTools(),
 	];
 	const reach = (name: string) => toolReach(config, paused, name);
-	const direct = [...builtins.filter((tool) => reach(tool.name) === "pinned"), ...mcp.tools("direct")];
+	// a parameter name providers reject (`$vectorSearch`) fails every request it's declared in, so such
+	// a tool stays in codemode, where scripts still call it
+	const direct = [
+		...builtins.filter((tool) => reach(tool.name) === "pinned"),
+		...mcp.tools("direct").filter((tool) => isMcpInputSchemaDeclarable(tool.parameters)),
+	];
 	const loadable = builtins.filter((tool) => reach(tool.name) === "loadable");
 	const codemode = createCodemodeTool([...builtins.filter((tool) => reach(tool.name) !== "off"), ...mcpTools(mcp)], {
 		direct: new Set(direct.map((tool) => tool.name)),

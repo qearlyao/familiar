@@ -7,6 +7,10 @@
 - Index conversation memory (raw LCM turns and summaries) for keyword search only, so recording a turn or a summary no longer sends an embedding request. Diaries and notes are still embedded for ambient and semantic recall. Older installs keep their conversation vectors until `familiar memory reindex --corpus lcm_record` and `--corpus lcm_summary` rebuild them.
 - Read meme links from any image host. Each line in the memes skill is now `name — link` with a full URL (an em dash, en dash, or hyphen works), instead of a catbox suffix. Existing workspaces keep their seeded memes skill, so its lines need the `https://files.catbox.moe/` prefix added.
 - Stop logging provider request payloads by default. Writing each one serialized the whole context again, which could run Node out of memory on small hosts. Set `enabled = true` under `[data.payloads]` to turn them back on for `npm run payload:pretty`. When on, base64 images are logged as a size and a short sha256, and records are written one at a time. Response status and headers are still always logged.
+- Update pi to 1.9.0. Provider streams retry more transient failures (dropped connections, Anthropic `api_error` mid-stream, gateway errors), OpenRouter no longer ends a turn silently after reasoning-only output, and MCP stdio servers no longer leave helper processes behind.
+- Generate OpenRouter images through pi's own `openrouter-images`, which now speaks OpenRouter's Image API like Familiar's did and also reports image cost and usage. An OpenRouter base URL set under `[models.base_urls]` needs its `/api/v1` path.
+- Codemode scripts look tools up with `api()`: a namespace's tools, tools by name with their whole docs, or a search. `searchTools()` and `describeTool()` still work. The listing and search are pi-codemode's, so codemode and `tool_search` rank tools the same way, and MCP servers are summarized by one line of their instructions.
+- Keep MCP tools whose parameter names providers reject (such as `$vectorSearch`) out of requests, where they would fail every call; codemode scripts still reach them.
 
 ## 1.6.3 - 2026-11-25
 

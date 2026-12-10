@@ -1,139 +1,51 @@
-// ported from pi's coding-agent/src/extensions/tool-search/tool.ts: the BM25 ranking (as a plain function) and search
-// documents verbatim, the tool itself rebuilt over familiar's own loadout, since pi only ships
-// it as an AgentSession extension.
+// pi ships tool_search as an AgentSession extension; this rebuilds it over familiar's own loadout,
+// ranking with pi-codemode's catalog search so it finds what codemode's api() finds.
 import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { CodemodeJsonSchema } from "@earendil-works/pi-codemode";
+import {
+	type DiscoveryCatalog,
+	type DiscoveryNamespace,
+	type DiscoveryTool,
+	searchCatalog,
+} from "@earendil-works/pi-codemode/discovery";
+import { isMcpInputSchemaDeclarable } from "@earendil-works/pi-mcp";
 import { Type } from "typebox";
 
 const TOOL_SEARCH_TOOL_NAME = "tool_search";
-export const DEFAULT_TOOL_SEARCH_LIMIT = 8;
+const DEFAULT_TOOL_SEARCH_LIMIT = 8;
+/** tools without an output schema resolve to their text in scripts */
+const TEXT_OUTPUT_SCHEMA: CodemodeJsonSchema = { type: "string" };
 
-/** a group of tools from one source, like one mcp server; its description is the server's instructions */
-export interface ToolNamespace {
-	name: string;
-	description?: string;
+/** the group a tool belongs to, like the mcp server it came from */
+export type NamespaceOf = (name: string) => DiscoveryNamespace | undefined;
+
+/** what a script sees of a tool */
+export function toCodemodeDeclaration(tool: AgentTool<any>, namespace?: string): DiscoveryTool {
+	return {
+		name: tool.name,
+		description: tool.description,
+		inputSchema: tool.parameters as CodemodeJsonSchema,
+		outputSchema: (tool.outputSchema as CodemodeJsonSchema | undefined) ?? TEXT_OUTPUT_SCHEMA,
+		...(namespace ? { namespace } : {}),
+	};
 }
 
-const STOP_WORDS: ReadonlySet<string> = new Set([
-	"a",
-	"an",
-	"and",
-	"are",
-	"as",
-	"at",
-	"be",
-	"by",
-	"for",
-	"from",
-	"in",
-	"is",
-	"it",
-	"of",
-	"on",
-	"or",
-	"that",
-	"the",
-	"this",
-	"to",
-	"with",
-]);
-
-/** naive singular form, so `issues` matches `issue` and `searches` matches `search` */
-function stem(term: string): string {
-	if (term.length > 4 && term.endsWith("ies")) return `${term.slice(0, -3)}y`;
-	if (term.length > 4 && /(ches|shes|sses|xes|zes)$/.test(term)) return term.slice(0, -2);
-	if (term.length > 3 && term.endsWith("s") && !term.endsWith("ss")) return term.slice(0, -1);
-	return term;
-}
-
-/** lowercase terms, split at camelCase boundaries and non-alphanumerics, without stop words */
-function tokenize(text: string): string[] {
-	return text
-		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-		.replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-		.toLowerCase()
-		.split(/[^a-z0-9]+/)
-		.filter((term) => term.length > 0 && !STOP_WORDS.has(term))
-		.map(stem);
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** schema descriptions and property names, recursively */
-function schemaText(schema: unknown, parts: string[]): void {
-	if (!isObject(schema)) return;
-	if (typeof schema.description === "string") parts.push(schema.description);
-	if (isObject(schema.properties)) {
-		for (const [name, property] of Object.entries(schema.properties)) {
-			parts.push(name);
-			schemaText(property, parts);
-		}
-	}
-	schemaText(schema.items, parts);
-	for (const key of ["anyOf", "oneOf", "allOf"]) {
-		const variants = schema[key];
-		if (Array.isArray(variants)) for (const variant of variants) schemaText(variant, parts);
-	}
-}
-
-/** the name, the name with `_` as spaces, the description, schema text, and the namespace */
-export function createToolSearchDocument(
-	tool: Pick<AgentTool<any>, "name" | "description" | "parameters">,
-	namespace?: ToolNamespace,
-): { name: string; text: string } {
-	const parts = [tool.name, tool.name.replaceAll("_", " "), tool.description];
-	schemaText(tool.parameters, parts);
-	if (namespace) parts.push(namespace.name, namespace.description ?? "");
-	return { name: tool.name, text: parts.filter((part) => part.trim()).join(" ") };
-}
-
-const K1 = 1.2;
-const B = 0.75;
-
-/** Okapi BM25 with the usual parameters; ties keep document order */
-export function rankBm25(
-	query: string,
-	documents: readonly { name: string; text: string }[],
-	limit: number,
-): { name: string; score: number }[] {
-	const queryTerms = [...new Set(tokenize(query))];
-	if (queryTerms.length === 0 || documents.length === 0 || limit <= 0) return [];
-	const termCounts = documents.map((document) => {
-		const counts = new Map<string, number>();
-		for (const term of tokenize(document.text)) counts.set(term, (counts.get(term) ?? 0) + 1);
-		return counts;
+/** the tools as scripts and searches see them, each under its namespace */
+export function toolCatalog(tools: readonly AgentTool<any>[], namespaceOf?: NamespaceOf): DiscoveryCatalog {
+	const namespaces = new Map<string, DiscoveryNamespace>();
+	const catalogTools = tools.map((tool) => {
+		const namespace = namespaceOf?.(tool.name);
+		if (namespace && !namespaces.has(namespace.name)) namespaces.set(namespace.name, namespace);
+		return toCodemodeDeclaration(tool, namespace?.name);
 	});
-	const lengths = termCounts.map((counts) => [...counts.values()].reduce((sum, count) => sum + count, 0));
-	const averageLength = lengths.reduce((sum, length) => sum + length, 0) / documents.length || 1;
-	const idf = new Map(
-		queryTerms.map((term) => {
-			const frequency = termCounts.filter((counts) => counts.has(term)).length;
-			return [term, Math.log(1 + (documents.length - frequency + 0.5) / (frequency + 0.5))] as const;
-		}),
-	);
-	const matches: { name: string; score: number }[] = [];
-	documents.forEach((document, index) => {
-		let score = 0;
-		for (const term of queryTerms) {
-			const count = termCounts[index].get(term);
-			if (!count) continue;
-			const norm = K1 * (1 - B + (B * lengths[index]) / averageLength);
-			score += (idf.get(term) ?? 0) * ((count * (K1 + 1)) / (count + norm));
-		}
-		if (score > 0) matches.push({ name: document.name, score });
-	});
-	return matches.sort((a, b) => b.score - a.score).slice(0, limit);
+	return { tools: catalogTools, namespaces: [...namespaces.values()] };
 }
 
 const firstLine = (text: string | undefined) => text?.trim().split(/\r?\n/)[0] ?? "";
 
 /** names the sources there is to search: each namespace once, and loose tools by name */
-export function createToolSearchDescription(
-	searchable: readonly AgentTool<any>[],
-	namespaceOf: (name: string) => ToolNamespace | undefined,
-): string {
-	const namespaces = new Map<string, ToolNamespace>();
+export function createToolSearchDescription(searchable: readonly AgentTool<any>[], namespaceOf: NamespaceOf): string {
+	const namespaces = new Map<string, DiscoveryNamespace>();
 	const loose: string[] = [];
 	for (const tool of searchable) {
 		const namespace = namespaceOf(tool.name);
@@ -158,7 +70,7 @@ const toolSearchSchema = Type.Object({
 /** ranks the searchable tools not yet held and hands the matches to onLoad */
 export function createToolSearchTool(
 	searchable: readonly AgentTool<any>[],
-	namespaceOf: (name: string) => ToolNamespace | undefined,
+	namespaceOf: NamespaceOf,
 	held: () => ReadonlySet<string>,
 	onLoad: (tools: AgentTool<any>[]) => void,
 ): AgentTool<typeof toolSearchSchema> {
@@ -172,9 +84,12 @@ export function createToolSearchTool(
 			const max = limit ?? DEFAULT_TOOL_SEARCH_LIMIT;
 			if (!Number.isInteger(max) || max <= 0) throw new Error("limit must be a positive integer");
 			const holding = held();
-			const candidates = searchable.filter((tool) => !holding.has(tool.name));
-			const documents = candidates.map((tool) => createToolSearchDocument(tool, namespaceOf(tool.name)));
-			const matches = rankBm25(query, documents, max).map(
+			// a parameter name providers reject (`$vectorSearch`) would fail every request once declared;
+			// codemode scripts can still call those tools
+			const candidates = searchable.filter(
+				(tool) => !holding.has(tool.name) && isMcpInputSchemaDeclarable(tool.parameters),
+			);
+			const matches = searchCatalog(toolCatalog(candidates, namespaceOf), query, max).map(
 				(match) => candidates.find((tool) => tool.name === match.name)!,
 			);
 			if (matches.length === 0) return { content: [{ type: "text", text: "nothing matched." }], details: undefined };

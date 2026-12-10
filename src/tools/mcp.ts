@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import type { Agent, AgentMessage, AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import { getCurrentTools, type JsonValue } from "@earendil-works/pi-ai";
+import type { DiscoveryNamespace } from "@earendil-works/pi-codemode/discovery";
 import {
+	createMcpResultSchema,
 	McpClient,
 	type McpTransport,
+	mcpServerSummary,
 	StdioTransport,
 	StreamableHttpTransport,
 	toLlmContent,
@@ -12,7 +15,6 @@ import { type TSchema, Type } from "typebox";
 import type { McpExposure, McpServerConfig } from "../config/types.js";
 import { createWriteQueue } from "../util/fs.js";
 import type { McpSource } from "./mcp-servers.js";
-import type { ToolNamespace } from "./tool-search.js";
 
 export interface McpServerState {
 	name: string;
@@ -29,7 +31,7 @@ export interface McpHub {
 	/** the tools of every enabled server with this exposure */
 	tools(exposure: McpExposure): AgentTool<any>[];
 	/** the server a tool came from */
-	namespaceOf(toolName: string): ToolNamespace | undefined;
+	namespaceOf(toolName: string): DiscoveryNamespace | undefined;
 	servers(): McpServerState[];
 	/** connect what's new or changed, drop what's gone; an exposure flip alone never reconnects */
 	sync(specs: Record<string, { spec: McpServerConfig; source: McpSource }>): Promise<void>;
@@ -59,56 +61,6 @@ export function createMcpToolName(
 	return `${name.slice(0, MAX_TOOL_NAME_LENGTH - hash.length - 1)}_${hash}`;
 }
 
-/** keywords whose values are data, so a `$ref` key in them is not a reference */
-const SCHEMA_DATA_KEYWORDS: ReadonlySet<string> = new Set(["const", "enum", "default", "examples"]);
-/** keywords whose values map names to schemas, so their keys are names, not keywords */
-const SCHEMA_MAP_KEYWORDS: ReadonlySet<string> = new Set([
-	"properties",
-	"patternProperties",
-	"dependentSchemas",
-	"dependencies",
-	"$defs",
-	"definitions",
-]);
-
-/** follows pi's mcp/tools.ts: rewrites local `$ref`s (`#`, `#/$defs/Item`) so they resolve below `pointer` */
-function relocateSchema(schema: unknown, pointer: string): unknown {
-	if (Array.isArray(schema)) return schema.map((item) => relocateSchema(item, pointer));
-	if (typeof schema !== "object" || schema === null) return schema;
-	const relocated: Record<string, unknown> = {};
-	for (const [key, value] of Object.entries(schema)) {
-		if (key === "$ref" && typeof value === "string" && (value === "#" || value.startsWith("#/"))) {
-			relocated[key] = `${pointer}${value.slice(1)}`;
-		} else if (SCHEMA_DATA_KEYWORDS.has(key)) {
-			relocated[key] = value;
-		} else if (SCHEMA_MAP_KEYWORDS.has(key) && typeof value === "object" && value !== null && !Array.isArray(value)) {
-			relocated[key] = Object.fromEntries(
-				Object.entries(value).map(([name, subschema]) => [name, relocateSchema(subschema, pointer)]),
-			);
-		} else {
-			relocated[key] = relocateSchema(value, pointer);
-		}
-	}
-	return relocated;
-}
-
-/** every mcp tool's output schema: the CallToolResult scripts receive (minus `_meta`), with the tool's own schema as structuredContent */
-function createMcpResultSchema(structuredContentSchema: Record<string, unknown> | undefined): TSchema {
-	return {
-		type: "object",
-		properties: {
-			content: { type: "array", items: { type: "object" } },
-			// servers may send structured content without declaring a schema, and it may be any json value
-			structuredContent: structuredContentSchema
-				? relocateSchema(structuredContentSchema, "#/properties/structuredContent")
-				: {},
-			isError: { type: "boolean" },
-		},
-		required: ["content"],
-		additionalProperties: true,
-	} as unknown as TSchema;
-}
-
 export async function connectMcpClient(
 	server: string,
 	transport: McpTransport,
@@ -125,7 +77,7 @@ export async function connectMcpClient(
 			label: tool.title ?? tool.name,
 			description: tool.description ?? tool.name,
 			parameters: Type.Unsafe<Record<string, unknown>>(tool.inputSchema),
-			outputSchema: createMcpResultSchema(tool.outputSchema),
+			outputSchema: createMcpResultSchema(tool.outputSchema) as TSchema,
 			async execute(_toolCallId, params, signal): Promise<AgentToolResult<undefined>> {
 				const result = await client.callTool(tool.name, params as Record<string, unknown>, { signal });
 				// scripts get the whole result; the model gets its content, as an error when the server says so
@@ -178,7 +130,14 @@ export function createMcpHub(onChange: () => void | Promise<void> = () => {}): M
 		tools: (exposure) => enabled().flatMap((state) => (state.spec.exposure === exposure ? state.tools : [])),
 		namespaceOf: (toolName) => {
 			const state = enabled().find((candidate) => candidate.tools.some((tool) => tool.name === toolName));
-			return state && { name: state.name, description: state.instructions };
+			if (!state) return undefined;
+			// one line heads the namespace in listings; the whole instructions answer api() and describeNamespace()
+			const summary = mcpServerSummary(undefined, state.instructions);
+			return {
+				name: state.name,
+				...(summary ? { description: summary } : {}),
+				...(state.instructions ? { instructions: state.instructions } : {}),
+			};
 		},
 		servers: () => [...states.values()].map(({ client: _client, ...state }) => state),
 		sync: (specs) =>

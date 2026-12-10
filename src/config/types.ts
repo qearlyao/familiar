@@ -71,7 +71,7 @@ export interface McpServerConfig {
 	headers?: Record<string, string>;
 	/**
 	 * how its tools are reached: codemode (default) lists them in codemode within its budget,
-	 * codemode-deferred leaves them for searchTools(), deferred waits for tool_search, direct
+	 * codemode-deferred leaves them for api(), deferred waits for tool_search, direct
 	 * declares them in every request. scripts reach all of them either way.
 	 */
 	exposure: McpExposure;

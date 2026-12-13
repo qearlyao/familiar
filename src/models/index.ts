@@ -91,10 +91,23 @@ export function isBuiltInOrDefaultProvider(provider: string): boolean {
 	return isBuiltInProvider(provider) || Object.hasOwn(PROVIDER_DEFAULTS, provider);
 }
 
-function findBuiltInModel(ref: ModelRef): Model<any> | undefined {
-	if (!isBuiltInProvider(ref.provider)) return undefined;
-	const models = getModels(ref.provider) as Model<any>[];
-	return models.find((model) => model.id === ref.id);
+function findBuiltInModel(provider: string, id: string): Model<any> | undefined {
+	if (!isBuiltInProvider(provider)) return undefined;
+	const models = getModels(provider) as Model<any>[];
+	return models.find((model) => model.id === id);
+}
+
+/**
+ * The catalog entry for a model. An OpenRouter variant the catalog doesn't list (`:floor`, `:nitro`, ...) routes its
+ * base model, so it takes the base model's entry under its own id: context window, token limit and reasoning levels.
+ */
+function findCatalogModel(ref: ModelRef, runtime?: ModelRuntime): Model<any> | undefined {
+	const lookup = (id: string) => (runtime ? runtime.getModel(ref.provider, id) : findBuiltInModel(ref.provider, id));
+	const exact = lookup(ref.id);
+	if (exact || ref.provider !== "openrouter") return exact;
+	const variant = ref.id.lastIndexOf(":");
+	const base = variant > 0 ? lookup(ref.id.slice(0, variant)) : undefined;
+	return base && { ...base, id: ref.id };
 }
 
 function createBaseModel(ref: ModelRef, api: string, baseUrl: string): Model<any> {
@@ -186,7 +199,7 @@ function resolveConfiguredProviderModel(
 }
 
 export function resolveModel(ref: ModelRef, config?: Config, runtime?: ModelRuntime): Model<any> {
-	const builtInModel = runtime ? runtime.getModel(ref.provider, ref.id) : findBuiltInModel(ref);
+	const builtInModel = findCatalogModel(ref, runtime);
 	if (!config) return builtInModel ?? createFallbackModel(ref);
 	const providerConfig = config.models.providers[ref.provider];
 	const model = builtInModel

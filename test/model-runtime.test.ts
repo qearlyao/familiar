@@ -57,6 +57,20 @@ describe("model runtime auth storage", () => {
 		assert.match(await readFile(resolve(config.workspace.dataDir, "models-store.json"), "utf8"), /claude-opus-6/);
 	});
 
+	it("gives an OpenRouter variant its base model's catalog entry under its own id", async (t) => {
+		const config = await loadConfig(await createWorkspace(t, '[agent]\nmodel = "anthropic/claude-sonnet-4-5"\n'));
+		const runtime = await createModelRuntime(config);
+		const base = runtime.getModel("openrouter", "google/gemini-3.8-flash")!;
+		for (const catalog of [runtime, undefined]) {
+			const floor = resolveModel(parseModelRef("openrouter/google/gemini-3.8-flash:floor")!, config, catalog);
+			assert.equal(floor.id, "google/gemini-3.8-flash:floor");
+			assert.equal(floor.contextWindow, base.contextWindow);
+			assert.deepEqual(floor.thinkingLevelMap, base.thinkingLevelMap);
+		}
+		// a variant the catalog lists keeps its own entry
+		assert.equal(resolveModel(parseModelRef("openrouter/google/gemini-3.8-flash:batch")!, config, runtime).id, "google/gemini-3.8-flash:batch");
+	});
+
 	it("surfaces refresh failures and timeouts", async () => {
 		const runtime = {
 			refresh: async () => ({ aborted: false, errors: new Map([["openrouter", new Error("HTTP 503")]]) }),

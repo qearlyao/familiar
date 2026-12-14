@@ -18,6 +18,7 @@ import {
 	DefaultLcmSummarizer,
 } from "../src/memory/lcm/summarizer.js";
 import type { StoredLcmRecord } from "../src/memory/lcm/types.js";
+import { createModelRuntime } from "../src/models/runtime.js";
 import { configWithDataDir, createTempDataDir, withEnv } from "./helpers.js";
 import { assistantMessage, lcmRecord as record, zeroUsage } from "./memory-fakes.js";
 
@@ -100,6 +101,27 @@ describe("LCM context helpers", () => {
 
 			assert.equal(await summarizer.summarizeLeaf({ text: "old conversation", targetTokens: 40 }), "short continuity summary");
 			assert.deepEqual(requestPayload, { messages: [], provider: { order: ["anthropic"], sort: "latency" } });
+		});
+	});
+
+	it("asks OpenRouter variants like :floor for a summary the way their base model takes it", async (t) => {
+		await withEnv("OPENROUTER_API_KEY", "openrouter-test", async () => {
+			const dataDir = await createTempDataDir(t);
+			const config = await configWithDataDir(t, dataDir, {
+				memory: { lcm: { enabled: true, model: "openrouter/google/gemini-3.8-flash:floor" } },
+			});
+			const runtime = await createModelRuntime(config);
+			let body: Record<string, unknown> | undefined;
+			t.mock.method(globalThis, "fetch", async (_input: string | URL | Request, init?: RequestInit) => {
+				body = JSON.parse(String(init?.body));
+				return Response.json({ error: { message: "stop here" } }, { status: 400 });
+			});
+			const summarizer = new DefaultLcmSummarizer(config, undefined, runtime);
+
+			await assert.rejects(summarizer.summarizeLeaf({ text: "old conversation", targetTokens: 40 }));
+			assert.equal(body?.model, "google/gemini-3.8-flash:floor");
+			// the base model can't turn reasoning off, so no reasoning is asked for rather than effort "none"
+			assert.equal(body?.reasoning, undefined);
 		});
 	});
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0 - 2026-12-17
 
 ### Changed
 
@@ -11,6 +11,11 @@
 - Generate OpenRouter images through pi's own `openrouter-images`, which now speaks OpenRouter's Image API like Familiar's did and also reports image cost and usage. An OpenRouter base URL set under `[models.base_urls]` needs its `/api/v1` path.
 - Codemode scripts look tools up with `api()`: a namespace's tools, tools by name with their whole docs, or a search. `searchTools()` and `describeTool()` still work. The listing and search are pi-codemode's, so codemode and `tool_search` rank tools the same way, and MCP servers are summarized by one line of their instructions.
 - Keep MCP tools whose parameter names providers reject (such as `$vectorSearch`) out of requests, where they would fail every call; codemode scripts still reach them.
+
+### Fixed
+
+- Summarize memory with OpenRouter variants like `:floor` the way their base model takes them: they now share its context window, output limit, and reasoning levels, so LCM no longer asks them to turn off reasoning they can't turn off.
+- Stop LCM summaries from being cut off at the output limit. Summary requests no longer cap output tokens, which reasoning models spent on thinking before the summary was done; the prompt still asks for the target length and the summary is still trimmed to it. A summary that does stop at the limit is retried later instead of being stored cut off.
 
 ## 1.6.3 - 2026-11-25
 

@@ -42,7 +42,6 @@ export type LcmCompleteFn = (
 	options: {
 		apiKey?: string;
 		env?: Record<string, string>;
-		maxTokens?: number;
 		timeoutMs?: number;
 		signal?: AbortSignal;
 		cacheRetention?: "none" | "short" | "long";
@@ -69,14 +68,14 @@ export class DefaultLcmSummarizer implements LcmSummarizer {
 	async summarizeLeaf(input: LcmLeafSummaryInput, signal?: AbortSignal): Promise<string> {
 		const targetTokens = Math.max(1, Math.floor(input.targetTokens));
 		const prompt = await this.buildPrompt({ ...input, targetTokens });
-		const text = await this.runCompletion(prompt, targetTokens, signal);
+		const text = await this.runCompletion(prompt, signal);
 		return capSummaryText(text || fallbackSummary(input.text), targetTokens);
 	}
 
 	async summarizeCondensed(input: LcmCondensedSummaryInput, signal?: AbortSignal): Promise<string> {
 		const targetTokens = Math.max(1, Math.floor(input.targetTokens));
 		const prompt = await this.buildCondensedPrompt({ ...input, targetTokens });
-		const text = await this.runCompletion(prompt, targetTokens, signal);
+		const text = await this.runCompletion(prompt, signal);
 		return capSummaryText(text || fallbackSummary(input.text), targetTokens);
 	}
 
@@ -87,7 +86,7 @@ export class DefaultLcmSummarizer implements LcmSummarizer {
 			"Plain text only. No preamble, no headings, no markdown.",
 			`<voice_call>\n${transcript}\n</voice_call>`,
 		].join("\n\n");
-		return this.runCompletion(prompt, 400, signal);
+		return this.runCompletion(prompt, signal);
 	}
 
 	private resolveModel(): Model<Api> {
@@ -123,7 +122,11 @@ export class DefaultLcmSummarizer implements LcmSummarizer {
 		return buildCondensedSummaryPrompt({ ...input, customInstructions: override });
 	}
 
-	private async runCompletion(prompt: string, targetTokens: number, signal?: AbortSignal): Promise<string> {
+	/**
+	 * No output cap: reasoning a model can't turn off (Gemini, :floor variants) counts against it and
+	 * would cut the summary short. The prompt asks for the target length and capSummaryText enforces it.
+	 */
+	private async runCompletion(prompt: string, signal?: AbortSignal): Promise<string> {
 		const settings = this.config.memory.lcm;
 		if (!settings.enabled) throw new Error("LCM is disabled");
 		const model = this.resolveModel();
@@ -139,7 +142,6 @@ export class DefaultLcmSummarizer implements LcmSummarizer {
 				...(this.modelRuntime
 					? { env: modelRuntimeEnv(this.config, model, settings.apiKeyEnv) }
 					: { apiKey: this.resolveApiKey(model) }),
-				maxTokens: Math.max(targetTokens + 256, Math.ceil(targetTokens * 1.25)),
 				timeoutMs: settings.timeoutMs,
 				signal,
 				cacheRetention: "none",
@@ -149,6 +151,8 @@ export class DefaultLcmSummarizer implements LcmSummarizer {
 		if (response.stopReason === "error" || response.stopReason === "aborted") {
 			throw new Error(response.errorMessage || `LCM summarizer stopped with ${response.stopReason}`);
 		}
+		// A cut-off summary would be stored as if whole; fail so the chunk is summarized again later.
+		if (response.stopReason === "length") throw new Error("LCM summarizer hit the model's output limit");
 		return extractAssistantText(response).trim();
 	}
 

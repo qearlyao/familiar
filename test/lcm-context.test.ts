@@ -122,7 +122,32 @@ describe("LCM context helpers", () => {
 			assert.equal(body?.model, "google/gemini-3.8-flash:floor");
 			// the base model can't turn reasoning off, so no reasoning is asked for rather than effort "none"
 			assert.equal(body?.reasoning, undefined);
+			// that reasoning shares the output budget, so the summary isn't held to a small cap
+			assert.ok(Number(body?.max_tokens ?? body?.max_completion_tokens) >= 16_000);
 		});
+	});
+
+	it("refuses a summary the model's output limit cut off", async (t) => {
+		const dataDir = await createTempDataDir(t);
+		const config = await configWithDataDir(t, dataDir, {
+			memory: { lcm: { enabled: true, model: "openrouter/anthropic/claude-fable-5" } },
+		});
+		const summarizer = new DefaultLcmSummarizer(
+			config,
+			async (model) =>
+				({
+					role: "assistant",
+					content: [{ type: "text", text: "the summary was getting to the part that" }],
+					api: model.api,
+					provider: model.provider,
+					model: model.id,
+					usage: zeroUsage(),
+					stopReason: "length",
+					timestamp: Date.now(),
+				}) as AssistantMessage,
+		);
+
+		await assert.rejects(summarizer.summarizeLeaf({ text: "old conversation", targetTokens: 40 }), /output limit/);
 	});
 
 	it("estimates text and AgentMessage tokens conservatively", () => {

@@ -70,7 +70,10 @@ export function MessageRows({
   onKeep?: () => void;
   keep?: KeepPicking;
 }) {
-  const latestAssistantIndex = streaming || keep ? -1 : messages.findLastIndex((message) => message.role === "assistant");
+  // the actions (and the room their folded row keeps) belong to a reply that is still the last word:
+  // once you've answered it, they go the moment you send, not when the next reply starts
+  const lastWord = messages.findLastIndex((message) => message.role !== "system");
+  const latestAssistantIndex = streaming || keep || messages[lastWord]?.role !== "assistant" ? -1 : lastWord;
   const last = messages.length - 1;
   const browserTurn = useMemo(() => messages.findLast((message) => message.steps.some(usesBrowser))?.id, [messages]);
   // touch has no hover: a tap on a turn shows its actions, a second tap hides them

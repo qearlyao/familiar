@@ -380,7 +380,8 @@ const STREAMED = [
   "Then just over yoghurt. Nothing else.",
 ].join("\n\n");
 
-function useStreamedReply(): Message[] {
+/** The demo talk: the fixtures, a streamed reply under `?demo&stream`, and whatever you send. */
+function useDemoTalk(): [Message[], (text: string) => Promise<void>] {
   const [messages, setMessages] = useState(fixtures);
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).has("stream")) return;
@@ -398,11 +399,16 @@ function useStreamedReply(): Message[] {
     }, 25);
     return () => window.clearInterval(timer);
   }, []);
-  return messages;
+  const send = async (text: string) =>
+    setMessages((prev) => [
+      ...prev,
+      { id: `u-sent-${prev.length}`, role: "user", who: "you", ts: Date.now(), steps: [{ kind: "text", id: `u-sent-${prev.length}-t`, text, complete: true }] },
+    ]);
+  return [messages, send];
 }
 
 export function Playground() {
-  const messages = useStreamedReply();
+  const [messages, send] = useDemoTalk();
   const [settings, setSettings] = useState(false);
   const go = (demo: string) => setSettings(demo === "settings");
   return (
@@ -415,8 +421,8 @@ export function Playground() {
             <>
               <Header connection="open" personaName="ghost" sessions={sessions} activeSessionKey="web:main" onSelectSession={() => undefined} onNewChat={() => undefined} onOpenSettings={() => go("settings")} streaming={false} />
               <div className="chat-divider" />
-              <MessageList messages={messages} personaName="ghost" historyLoaded={true} />
-              <Composer onSend={async () => undefined} onAbort={() => undefined} streaming={false} />
+              <MessageList messages={messages} personaName="ghost" historyLoaded={true} onRetry={() => undefined} onDelete={() => undefined} />
+              <Composer onSend={send} onAbort={() => undefined} streaming={false} />
             </>
           )}
         </div>

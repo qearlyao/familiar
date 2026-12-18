@@ -6,10 +6,12 @@ import { THINKING_ORDER } from "@/lib/thinkingLevels";
 import { focusPanel } from "@/lib/focusPanel";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { byGateway, modelLeaf, modelRoute } from "@/lib/modelRoutes";
+import { MESSAGE_STYLES, setMessageLook, useMessageLook } from "@/lib/messageLook";
 import { IconArrow, IconSwitch } from "./organicIcons";
 
 export function QuickSettings({ channelKey, onOpenSettings }: { channelKey?: string; onOpenSettings: () => void }) {
   const settings = useAgentSettings(channelKey);
+  const look = useMessageLook();
   const [open, setOpen] = useState(false);
   // desktop anchors the panel to the trigger, so it stays a popover; a phone raises the same
   // panel as a sheet, which wants a dialog's overlay, focus trap and exit run. Keep the
@@ -69,6 +71,16 @@ export function QuickSettings({ channelKey, onOpenSettings }: { channelKey?: str
           {levels.map((level) => (
             <button key={level} type="button" className="qs-pill" aria-pressed={settings.data?.thinking.value === level} disabled={busy} onClick={() => void settings.setThinking(level)}>
               {level}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="qs-block">
+        <span className="qs-label">messages</span>
+        <div className="qs-pills">
+          {MESSAGE_STYLES.map((style) => (
+            <button key={style} type="button" className="qs-pill" aria-pressed={look.style === style} onClick={() => setMessageLook({ style })}>
+              {style}
             </button>
           ))}
         </div>

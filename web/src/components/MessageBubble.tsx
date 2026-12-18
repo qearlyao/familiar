@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useContext, useState } from "react";
 import type { Attachment, Message } from "../types";
 import { cn } from "@/lib/utils";
 import { renderInlineText } from "@/lib/renderInlineText";
@@ -8,6 +8,7 @@ import { MediaPreview, type PreviewMedia } from "./MediaPreview";
 import { TurnView } from "./TurnView";
 import { ErrorNotice } from "./steps/ErrorNotice";
 import { withoutSilentMarker } from "@/lib/silentMarker";
+import { TextsMode } from "@/lib/messageLook";
 import { IconAgain, IconCheck, IconChevronDown, IconChevronUp, IconClock, IconCopy, IconEdit, IconFern, IconKeep, IconMic, IconX } from "./organicIcons";
 
 type ImageAttachment = Attachment & { url: string };
@@ -103,29 +104,45 @@ function messageText(message: Message): string {
 }
 
 function UserTurn({ message }: { message: Message }) {
+  const texts = useContext(TextsMode);
   const [showTranscript, setShowTranscript] = useState(false);
   const text = messageText(message);
   const attachments = message.attachments ?? [];
   const hasMedia = attachments.some((a) => a.url && isMedia(a));
   const derived = attachments.filter((a) => a.derivedText);
   const transcripts = derived.filter((a) => a.mimeType?.startsWith("audio/") && a.derivedText?.label !== "spoken");
+  const transcribed = transcripts.length > 0 && (
+    <button
+      type="button"
+      className="chat-transcribed"
+      aria-expanded={showTranscript}
+      onClick={() => setShowTranscript((open) => !open)}
+    >
+      <IconMic size={12} /> <span>transcribed</span>
+    </button>
+  );
+  // texts: photos and video sit bare like the words' neighbours; a voice note or a file keeps its bubble
+  const bareMedia = attachments.every((a) => !a.url || isMedia(a));
   return (
     <div className="chat-user-turn">
       <span className="sr-only">{message.who}</span>
-      <div className={cn("chat-user-bubble", hasMedia && "has-media")}>
-        <Attachments attachments={attachments} />
-        {transcripts.length > 0 && (
-          <button
-            type="button"
-            className="chat-transcribed"
-            aria-expanded={showTranscript}
-            onClick={() => setShowTranscript((open) => !open)}
-          >
-            <IconMic size={12} /> <span>transcribed</span>
-          </button>
-        )}
-        {text && renderInlineText(text, { align: "end" })}
-      </div>
+      {texts ? (
+        <>
+          {attachments.length > 0 && (
+            <div className={bareMedia ? "chat-user-media" : "chat-user-bubble has-media"}>
+              <Attachments attachments={attachments} />
+              {transcribed}
+            </div>
+          )}
+          {text && renderInlineText(text, { align: "end", bubbles: true })}
+        </>
+      ) : (
+        <div className={cn("chat-user-bubble", hasMedia && "has-media")}>
+          <Attachments attachments={attachments} />
+          {transcribed}
+          {text && renderInlineText(text, { align: "end" })}
+        </div>
+      )}
       {derived
         .filter((a) => showTranscript || !transcripts.includes(a))
         .map((a) => (

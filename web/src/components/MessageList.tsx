@@ -3,6 +3,8 @@ import type { Message } from "../types";
 import { BrowserTurn, usesBrowser } from "@/lib/browserTurn";
 import { CallEntry } from "./CallEntry";
 import { MessageBubble } from "./MessageBubble";
+import { TextsMode, useMessageLook, type MessageLook } from "@/lib/messageLook";
+import "./texts.css";
 
 const GAP_MS = 30 * 60 * 1000;
 const SUSPEND_FOLLOW_THRESHOLD_PX = 50;
@@ -52,11 +54,14 @@ export function MessageRows({
   onEdit,
   onKeep,
   keep,
+  look,
 }: {
   messages: Message[];
   personaName: string;
   /** open with the day and hour of the first turn, as a kept moment does */
   dated?: boolean;
+  /** how the live talk is wearing its messages; left out, the turns read as letters */
+  look?: MessageLook;
   streaming?: boolean;
   pendingLatestAssistantAction?: "retry" | "delete" | "edit";
   onRetry?: () => void;
@@ -72,7 +77,13 @@ export function MessageRows({
   const [tapped, setTapped] = useState<string>();
   return (
     <BrowserTurn value={browserTurn}>
-    <div className="chat-message-list" data-keeping={keep ? (keep.range ? "picked" : "") : undefined}>
+    <TextsMode value={look?.style === "texts"}>
+    <div
+      className="chat-message-list"
+      data-keeping={keep ? (keep.range ? "picked" : "") : undefined}
+      data-look={look?.style}
+      data-tint={look?.style === "texts" ? look.tint : undefined}
+    >
       {messages.map((m, i) => {
         const prev = messages[i - 1];
         const showGap = prev != null ? m.ts - prev.ts >= GAP_MS : dated;
@@ -124,6 +135,7 @@ export function MessageRows({
         );
       })}
     </div>
+    </TextsMode>
     </BrowserTurn>
   );
 }
@@ -162,6 +174,8 @@ export function MessageList({
   onAwayChange?: (away: boolean) => void;
   handle?: RefObject<MessageListHandle | null>;
 }) {
+  // the live talk is the one place the room's chosen look applies
+  const look = useMessageLook();
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const followingEndRef = useRef(true);
@@ -269,6 +283,7 @@ export function MessageList({
           onEdit={onEdit}
           onKeep={onKeep}
           keep={keep}
+          look={look}
         />
       </div>
     </div>

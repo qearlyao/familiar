@@ -87,6 +87,7 @@ export function Chat({
           <SettingsSurface
             channelKey={activeSessionKey}
             channelLabel={sessions.find((s) => s.key === activeSessionKey)?.label}
+            personaName={personaName}
             authMode={authMode}
             authDevice={authDevice}
             onSignedOut={onSignedOut}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Message } from "./types";
 import type { SessionInfo } from "./lib/api";
 import { Composer } from "./components/Composer";
@@ -12,6 +12,38 @@ const now = Date.now();
 const minute = 60_000;
 
 const fixtures: Message[] = [
+  // a few paragraphs on each side, so texts has something to split
+  {
+    id: "u-0",
+    role: "user",
+    who: "you",
+    ts: now - 40 * minute,
+    steps: [
+      { kind: "text", id: "u-0-t", text: "back from the market, the plums were finally in\n\nalso i think i want to try the bread thing again this weekend? the one that failed in october", complete: true },
+    ],
+  },
+  {
+    id: "a-0",
+    role: "assistant",
+    who: "ghost",
+    ts: now - 39 * minute,
+    steps: [
+      {
+        kind: "text",
+        id: "a-0-t",
+        text: [
+          "Plums! Finally. Did you get the dark ones or the yellow ones?",
+          "And yes, let's do the bread again. I looked back at October and I think it was two things:",
+          "1. the kitchen was cold, so it under-proofed\n\n2. we cut into it while it was still hot",
+          "This one walks through it well:",
+          "https://www.theperfectloaf.com/beginners-sourdough-bread/",
+          "```\nlevain   sat 08:00\nshape    sat 14:00\nbake     sun 09:00\n```",
+          "Save me one plum.",
+        ].join("\n\n"),
+        complete: true,
+      },
+    ],
+  },
   {
     id: "u-1",
     role: "user",
@@ -340,7 +372,37 @@ const sessions: SessionInfo[] = [
   { key: "discord:late", label: "late ones", service: "discord", scope: "channel", channelId: "late", last: { text: "Go to sleep. It'll still be here tomorrow.", ts: now - 80 * 86_400_000 } },
 ];
 
+/** `?demo&stream`: a reply that arrives all at once, as a quick model's does, to watch texts let it out. */
+const STREAMED = [
+  "Oh, that's a good one.",
+  "I'd keep the plums whole and roast them with a little honey, so they slump but don't fall apart.",
+  "- a spoon of honey\n- a pinch of salt\n- twenty minutes",
+  "Then just over yoghurt. Nothing else.",
+].join("\n\n");
+
+function useStreamedReply(): Message[] {
+  const [messages, setMessages] = useState(fixtures);
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("stream")) return;
+    const id = "a-streamed";
+    let at = 0;
+    const write = (complete: boolean) =>
+      setMessages([
+        ...fixtures,
+        { id, role: "assistant", who: "ghost", ts: Date.now(), steps: [{ kind: "text", id: `${id}-t`, text: STREAMED.slice(0, at), complete }] },
+      ]);
+    const timer = window.setInterval(() => {
+      at += 12;
+      write(at >= STREAMED.length);
+      if (at >= STREAMED.length) window.clearInterval(timer);
+    }, 25);
+    return () => window.clearInterval(timer);
+  }, []);
+  return messages;
+}
+
 export function Playground() {
+  const messages = useStreamedReply();
   const [settings, setSettings] = useState(false);
   const go = (demo: string) => setSettings(demo === "settings");
   return (
@@ -348,12 +410,12 @@ export function Playground() {
       <section className="room-surface flex min-w-0 flex-1 flex-col">
         <div key={settings ? "settings" : "chat"} className="chat-room room-view flex h-full min-h-0 flex-col overflow-hidden">
           {settings ? (
-            <SettingsSurface channelKey="web:main" onClose={() => go("")} />
+            <SettingsSurface channelKey="web:main" personaName="ghost" onClose={() => go("")} />
           ) : (
             <>
               <Header connection="open" personaName="ghost" sessions={sessions} activeSessionKey="web:main" onSelectSession={() => undefined} onNewChat={() => undefined} onOpenSettings={() => go("settings")} streaming={false} />
               <div className="chat-divider" />
-              <MessageList messages={fixtures} personaName="ghost" historyLoaded={true} />
+              <MessageList messages={messages} personaName="ghost" historyLoaded={true} />
               <Composer onSend={async () => undefined} onAbort={() => undefined} streaming={false} />
             </>
           )}

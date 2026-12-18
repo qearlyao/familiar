@@ -10,20 +10,23 @@ import { DevicesSection } from "./config/DevicesSection";
 import { ReachCard, RepliesCard } from "./config/ChannelsSection";
 import { McpSection } from "./config/McpSection";
 import { ToolsSection } from "./config/ToolsSection";
+import { AppearanceSection } from "./config/AppearanceSection";
 import { useAgentSettings } from "@/lib/useAgentSettings";
 import { useConfig } from "@/lib/useConfig";
 import { useDevices } from "@/lib/useDevices";
 import { useMcp } from "@/lib/useMcp";
 import { modelLeaf } from "@/lib/modelRoutes";
+import { useMessageLook } from "@/lib/messageLook";
 import type { WebAuthDevice } from "@/lib/api";
 import { IconX } from "./organicIcons";
 import "./settings.css";
 
-export type SettingsTabId = "mind" | "cron" | "reach" | "voice" | "tools" | "devices";
+export type SettingsTabId = "mind" | "cron" | "reach" | "voice" | "tools" | "devices" | "look";
 
 export function SettingsSurface({
   channelKey,
   channelLabel,
+  personaName,
   authMode,
   authDevice,
   onSignedOut,
@@ -32,6 +35,7 @@ export function SettingsSurface({
 }: {
   channelKey: string | undefined;
   channelLabel?: string;
+  personaName: string;
   authMode?: string;
   authDevice?: WebAuthDevice;
   onSignedOut?: () => void;
@@ -44,6 +48,7 @@ export function SettingsSurface({
   const showDevices = authMode === "bearer" && !!onSignedOut;
   const devices = useDevices(showDevices, authDevice);
   const mcp = useMcp(channelKey);
+  const look = useMessageLook();
   const values = config.data?.values;
   const ready = Boolean(agent.data) && Boolean(config.data);
   const busy = agent.isLoading || agent.isMutating || config.isLoading || config.isMutating;
@@ -63,6 +68,7 @@ export function SettingsSurface({
       sub: mcp.servers ? `${mcp.servers.length} servers · ${mcp.servers.reduce((sum, server) => sum + server.tools.length, 0)} tools` : "…",
     },
     ...(showDevices ? [{ id: "devices" as const, label: "devices", sub: `${devices.devices.length} signed in` }] : []),
+    { id: "look", label: "appearance", sub: look.style === "texts" ? `texts · ${look.tint}` : "letters" },
   ];
 
   let page: ReactNode = null;
@@ -115,6 +121,9 @@ export function SettingsSurface({
           <McpSection mcp={mcp} />
         </>
       );
+      break;
+    case "look":
+      page = <AppearanceSection look={look} personaName={personaName} />;
       break;
     case "devices":
       page = onSignedOut && <DevicesSection state={devices} onSignedOut={onSignedOut} />;

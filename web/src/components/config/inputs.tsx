@@ -10,7 +10,7 @@ export function EnumToggle<T extends string>({
   onChange,
 }: {
   value: T | undefined;
-  options: readonly { value: T; label: string; hint?: string }[];
+  options: readonly { value: T; label: ReactNode; hint?: string }[];
   ariaPrefix: string;
   disabled: boolean;
   onChange: (next: T) => void;

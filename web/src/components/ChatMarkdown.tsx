@@ -1,17 +1,20 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { BookOpenText } from "lucide-react";
 import { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import type { PluggableList } from "unified";
 
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { MediaPreview } from "@/components/MediaPreview";
 import { marginQuoteCitation } from "@/components/reader/marginCitation";
 import { clippingQuoteCitation } from "@/lib/clippingQuote";
 import { IconKeep } from "./organicIcons";
-import { CHAT_MARKDOWN_LINK_CARD_CLASS, remarkImageParagraphs, remarkLinkCards } from "@/lib/chatMarkdownLayout";
+import { CHAT_MARKDOWN_LINK_CARD_CLASS, remarkBubbles, remarkImageParagraphs, remarkLinkCards } from "@/lib/chatMarkdownLayout";
 import { cn } from "@/lib/utils";
+import { useBubblePacing } from "@/lib/useBubblePacing";
 
-const remarkPlugins = [remarkGfm, remarkImageParagraphs, remarkLinkCards];
+const remarkPlugins: PluggableList = [remarkGfm, remarkImageParagraphs, remarkLinkCards];
+
 
 /** Plain text of a hast subtree; soft line breaks survive inside text values. */
 function hastText(node: unknown): string {
@@ -124,22 +127,44 @@ export function ChatMarkdown({
   text,
   streaming,
   align = "start",
+  bubbles = false,
+  paced = false,
 }: {
   text: string;
   streaming: boolean;
   align?: "start" | "end";
+  bubbles?: boolean;
+  /** bubbles only: a reply arriving live, let out one bubble at a time behind a typing mark */
+  paced?: boolean;
 }) {
   const components = useMemo(() => markdownComponents(align), [align]);
+  const container = useRef<HTMLDivElement>(null);
+  const shown = useBubblePacing(container, { paced: bubbles && paced, writing: streaming });
+  // bubbles last: it reads what the others marked to tell a sentence from an object
+  const plugins = useMemo((): PluggableList => (bubbles ? [...remarkPlugins, [remarkBubbles, { shown }]] : remarkPlugins), [bubbles, shown]);
 
   return (
     <div
+      ref={container}
       className={cn(
         "warm-prose chat-markdown",
         align === "end" && "chat-markdown-end",
-        streaming && "chat-markdown-streaming",
+        bubbles && "chat-bubbles",
+        bubbles && paced && "is-paced",
+        bubbles && streaming && "is-writing",
+        streaming && !bubbles && "chat-markdown-streaming",
       )}
     >
-      <MarkdownRenderer text={text} remarkPlugins={remarkPlugins} components={components} />
+      <MarkdownRenderer text={text} remarkPlugins={plugins} components={components} />
+      {/* in bubbles the cursor gives way to a typing mark; texts.css shows it while words are
+          still coming or a bubble is still held back */}
+      {bubbles && (
+        <div className="chat-typing" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
     </div>
   );
 }

@@ -31,6 +31,8 @@ export function TurnView({ message, children }: { message: Message; children?: R
   if (children && !blocks.some((b) => b.kind === "body")) blocks.push({ kind: "body", chunks: [] });
   const lastBody = blocks.findLastIndex((b) => b.kind === "body");
   const browserTurn = useContext(BrowserTurn) === message.id;
+  // a text step stays open until the whole reply ends; only the newest one is still being written
+  const newest = steps.at(-1)?.id;
 
   return (
     <>
@@ -46,7 +48,7 @@ export function TurnView({ message, children }: { message: Message; children?: R
               chunk.kind === "error" ? (
                 <ErrorNotice key={chunk.step.id} text={chunk.step.text} />
               ) : (
-                <TextStep key={chunk.step.id} step={chunk.step} silent={silent} />
+                <TextStep key={chunk.step.id} step={chunk.step} silent={silent} writing={!chunk.step.complete && chunk.step.id === newest} />
               ),
             )}
             {i === lastBody && children}

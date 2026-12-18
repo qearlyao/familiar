@@ -2,8 +2,9 @@ import { createContext, useSyncExternalStore } from "react";
 
 /** letters reads like a page; texts breaks every paragraph into its own bubble. */
 export type MessageStyle = "letters" | "texts";
-/** the color behind their side, in texts */
-export type BubbleTint = "paper" | "oat";
+/** the color behind their side, in texts; each one's colors live in texts.css under [data-tint] */
+export const BUBBLE_TINTS = ["paper", "oat", "sage", "moss", "clay"] as const;
+export type BubbleTint = (typeof BUBBLE_TINTS)[number];
 
 export type MessageLook = { style: MessageStyle; tint: BubbleTint };
 
@@ -18,7 +19,7 @@ function read(): MessageLook {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<MessageLook> | null;
     return {
       style: stored?.style === "texts" ? "texts" : DEFAULT.style,
-      tint: stored?.tint === "oat" ? "oat" : DEFAULT.tint,
+      tint: BUBBLE_TINTS.find((tint) => tint === stored?.tint) ?? DEFAULT.tint,
     };
   } catch {
     return DEFAULT;

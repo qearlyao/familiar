@@ -3,8 +3,14 @@
    The split itself is remarkBubbles (chatMarkdownLayout.ts); this is only how it sits. A sentence gets a
    bubble; an object (a photo, a link card, code, a quote, a table) sits bare on the page. */
 
-.chat-message-list[data-look="texts"] { --their-bubble: #efe9df; }
-.chat-message-list[data-tint="oat"] { --their-bubble: #e7e0d5; }
+/* their bubble colors, from the room's own palette. The light ones keep the ink; moss is the avatar's
+   green, so its words turn pale and its links take the sand */
+[data-tint] { --their-ink: #2b1901; --their-link: #525833; --their-code: rgba(43, 25, 1, 0.08); --their-dots: #4c3e2c; }
+[data-tint="paper"] { --their-bubble: #efe9df; }
+[data-tint="oat"] { --their-bubble: #e7e0d5; }
+[data-tint="sage"] { --their-bubble: #dcdec7; }
+[data-tint="clay"] { --their-bubble: #ecd3c0; --their-link: #8a4a23; }
+[data-tint="moss"] { --their-bubble: #525833; --their-ink: #efe9df; --their-link: #d6bd8a; --their-code: rgba(239, 233, 223, 0.16); --their-dots: #efe9df; }
 
 /* their side drops the rule and the name: the header already says who is talking */
 [data-look="texts"] .chat-assistant-turn { padding-left: 0; border-left: 0; }
@@ -30,7 +36,9 @@
 .chat-bubble { min-width: 0; max-width: 80%; padding: 0.625rem 0.9375rem; border-radius: 1.25rem; line-height: 1.5; }
 .chat-room .chat-bubble > * + * { margin-top: 0.375rem; }
 /* bubbles in a run tuck their speaking-side corners together; the first keeps its top round */
-.chat-bubbles:not(.chat-markdown-end) > .chat-bubble { background: var(--their-bubble); border-top-left-radius: 0.4375rem; border-bottom-left-radius: 0.4375rem; }
+.chat-bubbles:not(.chat-markdown-end) > .chat-bubble { background: var(--their-bubble); color: var(--their-ink); border-top-left-radius: 0.4375rem; border-bottom-left-radius: 0.4375rem; }
+.chat-room .chat-bubbles:not(.chat-markdown-end) > .chat-bubble:not(.is-bare) :is(a, a:hover) { color: var(--their-link); }
+.chat-room .chat-bubbles:not(.chat-markdown-end) > .chat-bubble:not(.is-bare) code { background: var(--their-code); color: inherit; }
 .chat-bubbles:not(.chat-markdown-end) > .chat-bubble.is-first { border-top-left-radius: 1.25rem; }
 .chat-markdown-end.chat-bubbles > .chat-bubble { background: #d6bd8a; border-top-right-radius: 0.4375rem; border-bottom-right-radius: 0.4375rem; }
 .chat-markdown-end.chat-bubbles > .chat-bubble.is-first { border-top-right-radius: 1.25rem; }
@@ -52,7 +60,7 @@
 }
 .chat-bubbles.is-writing > .chat-typing,
 .chat-bubbles:has(> .chat-bubble.is-held) > .chat-typing { display: flex; }
-.chat-typing i { width: 0.4375rem; height: 0.4375rem; border-radius: 62.4375rem; background: #4c3e2c; opacity: 0.3; animation: typing-dot 1.3s ease-in-out infinite; }
+.chat-typing i { width: 0.4375rem; height: 0.4375rem; border-radius: 62.4375rem; background: var(--their-dots); opacity: 0.3; animation: typing-dot 1.3s ease-in-out infinite; }
 .chat-typing i:nth-child(2) { animation-delay: 0.18s; }
 .chat-typing i:nth-child(3) { animation-delay: 0.36s; }
 @keyframes typing-dot { 30% { opacity: 0.75; transform: translateY(-0.1875rem); } 60% { opacity: 0.3; transform: none; } }

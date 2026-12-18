@@ -441,7 +441,7 @@
 }
 
 /* ---------- appearance ---------- */
-.look-swatch { flex: none; width: 0.875rem; height: 0.875rem; margin-left: -0.25rem; border-radius: 62.4375rem; border: 0.0625rem solid rgba(43, 25, 1, 0.25); }
+.look-swatch { flex: none; width: 0.875rem; height: 0.875rem; margin-left: -0.25rem; border-radius: 62.4375rem; border: 0.0625rem solid rgba(43, 25, 1, 0.25); background: var(--their-bubble); }
 .seg-pill:has(.look-swatch) { display: inline-flex; align-items: center; gap: 0.4375rem; }
 /* a little of the room itself, so the preview is drawn on the ground it will really sit on */
 .look-preview { padding: 1.125rem 1.25rem; border-radius: 1rem; background: #d3c9ba; }

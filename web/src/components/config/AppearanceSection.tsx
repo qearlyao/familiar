@@ -1,20 +1,16 @@
-import { setMessageLook, MESSAGE_STYLES, type BubbleTint, type MessageLook } from "@/lib/messageLook";
+import { BUBBLE_TINTS, MESSAGE_STYLES, setMessageLook, type MessageLook } from "@/lib/messageLook";
 import type { Message } from "../../types";
 import { MessageRows } from "../MessageList";
 import { Card, EnumToggle, Row, Rows } from "./inputs";
 
 const STYLE_OPTIONS = MESSAGE_STYLES.map((style) => ({ value: style, label: style }));
 
-const TINTS: { value: BubbleTint; color: string }[] = [
-  { value: "paper", color: "#efe9df" },
-  { value: "oat", color: "#e7e0d5" },
-];
-const TINT_OPTIONS = TINTS.map(({ value, color }) => ({
-  value,
+const TINT_OPTIONS = BUBBLE_TINTS.map((tint) => ({
+  value: tint,
   label: (
     <>
-      <i className="look-swatch" style={{ background: color }} />
-      {value}
+      <i className="look-swatch" data-tint={tint} />
+      {tint}
     </>
   ),
 }));

@@ -55,6 +55,7 @@ export function Chat({
     retry,
     deleteLatest,
     editLatest,
+    react,
   } = useChat();
 
   // scrolled a screen or more up from the newest turn: the draft offers a way back down
@@ -115,6 +116,7 @@ export function Chat({
             onRetry={retry}
             onDelete={deleteLatest}
             onEdit={editLatest}
+            onReact={react}
             handle={list}
             onAwayChange={setAway}
             hasOlder={hasOlder}

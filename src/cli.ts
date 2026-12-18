@@ -338,7 +338,7 @@ async function runDaemon(workspaceInput?: string): Promise<void> {
 	const familiarAgent = await createFamiliarAgent(config, settings, memoryService, {
 		reloadConfig,
 		modelRuntime,
-		records: async (sessionKey) => (await conversations.core?.peekRuntime(sessionKey))?.getRecords(),
+		conversation: async (sessionKey) => conversations.core?.peekRuntime(sessionKey),
 	});
 	const hotReload = startWorkspaceHotReload({ workspacePath: config.workspacePath, familiarAgent });
 	const agentCore = createAgentCore({ config, familiarAgent, memoryService });

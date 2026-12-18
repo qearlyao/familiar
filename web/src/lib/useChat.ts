@@ -3,6 +3,7 @@ import { applyMessageEditToSteps } from "../../../src/web/message-edit.js";
 import type { Message, Step, ThinkingStep, ToolEvent, ToolStep, TextStep } from "../types";
 import {
   editLatestAssistant as editLatestAssistantApi,
+  reactToMessage,
   fetchAuthMode,
   fetchHistory,
   fetchSessions,
@@ -127,6 +128,8 @@ export interface ChatHook {
   retry: () => void;
   deleteLatest: () => void;
   editLatest: (text: string) => Promise<void>;
+  /** your reaction on one of its replies; an empty emoji takes it back */
+  react: (messageId: string, emoji: string) => void;
   notifyNewChat: () => void;
 }
 
@@ -376,6 +379,11 @@ export function useChat(): ChatHook {
           activeAssistantMessageIdsRef.current.delete(event.messageId);
           if (activeAssistantMessageIdsRef.current.size === 0) setStreaming(false);
           setMessages((prev) => prev.filter((m) => m.id !== event.messageId));
+          break;
+        }
+
+        case "message_reacted": {
+          setMessages((prev) => prev.map((m) => (m.id === event.messageId ? { ...m, reaction: event.emoji || undefined } : m)));
           break;
         }
 
@@ -839,6 +847,25 @@ export function useChat(): ChatHook {
     ],
   );
 
+  // shown at once; the stream's message_reacted confirms it, and a refusal puts the old one back
+  const react = useCallback(
+    (messageId: string, emoji: string) => {
+      let before: string | undefined;
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== messageId) return m;
+          before = m.reaction;
+          return { ...m, reaction: emoji || undefined };
+        }),
+      );
+      void reactToMessage(messageId, emoji, activeSessionKey).catch((error) => {
+        setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reaction: before } : m)));
+        appendSystemMessage(error instanceof Error ? error.message : String(error), "error");
+      });
+    },
+    [activeSessionKey, appendSystemMessage],
+  );
+
   const notifyNewChat = useCallback(() => {
     appendSystemMessage("started fresh", "reset");
   }, [appendSystemMessage]);
@@ -860,6 +887,7 @@ export function useChat(): ChatHook {
     retry,
     deleteLatest,
     editLatest,
+    react,
     notifyNewChat,
   };
 }

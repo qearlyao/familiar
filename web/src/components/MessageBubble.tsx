@@ -5,6 +5,7 @@ import { renderInlineText } from "@/lib/renderInlineText";
 import { AudioPlayer } from "./AudioPlayer";
 import { FileAttachmentCard } from "./FilePreview";
 import { MediaPreview, type PreviewMedia } from "./MediaPreview";
+import { ReactionBadge, ReactToReply } from "./Reactions";
 import { TurnView } from "./TurnView";
 import { ErrorNotice } from "./steps/ErrorNotice";
 import { withoutSilentMarker } from "@/lib/silentMarker";
@@ -148,6 +149,7 @@ function UserTurn({ message }: { message: Message }) {
         .map((a) => (
           <DerivedText key={`${a.id}-derived`} derived={a.derivedText!} foldable={!transcripts.includes(a)} />
         ))}
+      <ReactionBadge emoji={message.reaction} side="yours" />
     </div>
   );
 }
@@ -194,6 +196,7 @@ export const MessageBubble = memo(function MessageBubble({
   onDelete,
   onEdit,
   onKeep,
+  onReact,
   pendingLatestAssistantAction,
   live,
 }: {
@@ -202,6 +205,8 @@ export const MessageBubble = memo(function MessageBubble({
   onDelete?: () => void;
   onEdit?: (text: string) => Promise<void>;
   onKeep?: () => void;
+  /** your reaction on any finished reply, not only the latest; an empty emoji takes it back */
+  onReact?: (messageId: string, emoji: string) => void;
   pendingLatestAssistantAction?: "retry" | "delete" | "edit";
   /** a heartbeat or cron pill still breathes while he's waking */
   live?: boolean;
@@ -240,10 +245,17 @@ export const MessageBubble = memo(function MessageBubble({
       setCopied(true);
       setTimeout(() => setCopied(false), 1400);
     });
-  if (attachments.length === 0 && !showActions) return <TurnView message={message} />;
+  // a reaction answers words it said out loud, never a quiet turn's private ones
+  const reactable = !!onReact && !message.silent && message.steps.some((step) => step.kind === "text" && withoutSilentMarker(step.text).trim());
+  if (attachments.length === 0 && !showActions && !message.reaction && !reactable) return <TurnView message={message} />;
   return (
     <TurnView message={message}>
       <Attachments attachments={attachments} />
+      {reactable ? (
+        <ReactToReply emoji={message.reaction} onReact={(emoji) => onReact(message.id, emoji)} />
+      ) : (
+        <ReactionBadge emoji={message.reaction} side="theirs" />
+      )}
       {showActions && (
         <div className="chat-message-actions">
           {pendingLatestAssistantAction === "retry" && (

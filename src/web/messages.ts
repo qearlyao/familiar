@@ -2,6 +2,8 @@ import type { Config } from "../config/index.js";
 import {
 	type ChatLogRecord,
 	hiddenWebMessageIds,
+	type MessageEditChatRecord,
+	type ReactionChatRecord,
 	type StoredAgentEvent,
 	type StoredAttachment,
 } from "../conversation/chat-log.js";
@@ -243,6 +245,13 @@ export function applyMessageEditToMessage(message: WebMessage, text: string): vo
 	}));
 }
 
+/** a record that changes a message already drawn: an edit of its words, or a reaction on it */
+function applyLaterRecord(message: WebMessage | undefined, record: MessageEditChatRecord | ReactionChatRecord): void {
+	if (!message) return;
+	if (record.type === "message_edit") applyMessageEditToMessage(message, record.text);
+	else message.reaction = record.emoji || undefined;
+}
+
 function mergeMessageAnchor(message: WebMessage, anchor: WebMessage): void {
 	message.text = anchor.silent ? anchor.text : anchor.text || message.text;
 	message.attachments = anchor.attachments ?? message.attachments;
@@ -288,9 +297,8 @@ export function webMessagesFromRecords(
 				pendingAgentEvents.delete(message.id);
 			}
 		}
-		if (record.type === "message_edit") {
-			const existing = messagesById.get(record.messageId);
-			if (existing) applyMessageEditToMessage(existing, record.text);
+		if (record.type === "message_edit" || record.type === "reaction") {
+			applyLaterRecord(messagesById.get(record.messageId), record);
 		}
 		if (record.type === "agent_event") {
 			if (hidden.has(record.messageId)) continue;
@@ -365,9 +373,8 @@ export function webHistoryPayload(
 			const entry = messagesById.get(message.id);
 			if (entry && index !== entry.recordIndex) mergeMessageAnchor(entry.message, message);
 		}
-		if (record.type === "message_edit") {
-			const entry = messagesById.get(record.messageId);
-			if (entry) applyMessageEditToMessage(entry.message, record.text);
+		if (record.type === "message_edit" || record.type === "reaction") {
+			applyLaterRecord(messagesById.get(record.messageId)?.message, record);
 			continue;
 		}
 		if (record.type === "agent_event") {

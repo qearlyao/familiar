@@ -81,6 +81,8 @@ export type WebMessage = {
 	call?: StoredVoiceCall;
 	/** how a system row is drawn: his heartbeat or cron pill, a page break, or a rust error block */
 	notice?: WebNotice;
+	/** the emoji the other side put on it: the agent's on yours, yours on its */
+	reaction?: string;
 	ts: number;
 };
 
@@ -141,6 +143,15 @@ export type WebStreamEvent =
 			channelKey?: string;
 			messageId: string;
 			text: string;
+	  }
+	| {
+			type: "message_reacted";
+			eventId: string;
+			ts: number;
+			channelKey?: string;
+			messageId: string;
+			/** empty when the reaction was taken back */
+			emoji: string;
 	  }
 	| {
 			type: "tool_event";

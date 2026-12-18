@@ -62,7 +62,7 @@ export async function createFamiliarAgent(
 			memory: memoryService,
 			mcp,
 			paused: pausedTools,
-			records: async (sessionKey) => options.records?.(sessionKey),
+			conversation: async (sessionKey) => options.conversation?.(sessionKey),
 			personaName: () => parsePersonaName(persona.soul),
 			...parts,
 		});

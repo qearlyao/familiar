@@ -2,6 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { type Static, Type } from "typebox";
 import type { Config } from "../config/index.js";
 import type { ChatLogRecord } from "../conversation/chat-log.js";
+import { opening } from "../util/text.js";
 import { clippingSpanByWords, keepClipping, MAX_KEPT_BY_THEM } from "../web/clippings.js";
 import { webMessagesFromRecords } from "../web/messages.js";
 
@@ -27,12 +28,6 @@ export interface KeepMomentSource {
 	/** this conversation as it stands; the reply being written isn't in it yet */
 	records(): Promise<readonly ChatLogRecord[] | undefined>;
 	personaName(): string;
-}
-
-/** the start of a message, short enough to say back */
-function opening(text: string): string {
-	const line = text.replace(/\s+/g, " ").trim();
-	return line.length > 60 ? `${line.slice(0, 60).trimEnd()}…` : line;
 }
 
 export function createKeepMomentTool(

@@ -13,6 +13,7 @@ import {
 	type StoredAttachment,
 } from "../conversation/chat-log.js";
 import { type ControlCommand, parseControlCommandText } from "../conversation/control-commands.js";
+import { ReactionRefused, reactionEmoji, reactionNoteLine } from "../conversation/reactions.js";
 import { promptAttachmentNotes } from "../media/inbound-attachments.js";
 import { formatLocalTimestamp } from "../util/time.js";
 import { parseAgentReply } from "./silent-marker.js";
@@ -96,7 +97,8 @@ function formatPromptRecord(record: InboundChatRecord): string {
 		? `${record.authorName.trim()} uid:${record.authorId}`
 		: `uid:${record.authorId}`;
 	const attachmentText = record.attachments.length ? `\n${promptAttachmentNotes(record.attachments)}` : "";
-	return `[${author} @ ${formatLocalTimestamp(record.ts)}] ${text}${attachmentText}`;
+	// the #id is what the react tool takes; it is the record's place in this chat's log
+	return `[${author} @ ${formatLocalTimestamp(record.ts)} #${record.recordId}] ${text}${attachmentText}`;
 }
 
 function getTriggerRecord(records: ChatLogRecord[], job: QueuedJob): InboundChatRecord | undefined {
@@ -126,6 +128,7 @@ export class ConversationRuntime {
 	private lastQueuedTriggerRecordId = 0;
 	private lastCompletedTriggerRecordId = 0;
 	private lastNotedCallRecordId = 0;
+	private lastNotedReactionRecordId = 0;
 	private queuedTriggerByJobId = new Map<string, number>();
 	private listeners = new Set<RuntimeRecordListener>();
 	private agentEventListeners = new Set<RuntimeAgentEventListener>();
@@ -182,6 +185,7 @@ export class ConversationRuntime {
 		this.lastQueuedTriggerRecordId = 0;
 		this.lastCompletedTriggerRecordId = 0;
 		this.lastNotedCallRecordId = 0;
+		this.lastNotedReactionRecordId = 0;
 		this.queuedTriggerByJobId.clear();
 		const terminalJobIds = new Set<string>();
 		const queuedJobs: QueuedJob[] = [];
@@ -211,6 +215,9 @@ export class ConversationRuntime {
 		}
 		if (record.type === "call_noted") {
 			this.lastNotedCallRecordId = Math.max(this.lastNotedCallRecordId, record.throughRecordId);
+		}
+		if (record.type === "reaction_noted") {
+			this.lastNotedReactionRecordId = Math.max(this.lastNotedReactionRecordId, record.throughRecordId);
 		}
 		if (record.type === "job_completed") {
 			this.lastCompletedTriggerRecordId = Math.max(this.lastCompletedTriggerRecordId, record.triggerRecordId);
@@ -472,6 +479,82 @@ export class ConversationRuntime {
 	async noteCallsDelivered(throughRecordId: number): Promise<void> {
 		await this.appendRecord({
 			type: "call_noted",
+			...buildRecordBase(this.channel, this.nextRecordId),
+			throughRecordId,
+		});
+	}
+
+	/** the agent reacts to one of your messages by the #id its prompt showed; an empty emoji takes it back */
+	async reactToInbound(recordId: number, emoji: string): Promise<InboundChatRecord> {
+		const record = this.records.find((candidate) => candidate.recordId === recordId);
+		if (record?.type !== "inbound" || record.call)
+			throw new ReactionRefused(`#${recordId} is not a message of theirs`);
+		if (hiddenWebMessageIds(this.records).has(record.messageId))
+			throw new ReactionRefused(`#${recordId} was deleted`);
+		await this.noteReaction(record.messageId, emoji);
+		return record;
+	}
+
+	/** you react to one of the agent's replies; an empty emoji takes it back */
+	async reactToAssistant(messageId: string, emoji: string): Promise<void> {
+		if (!this.assistantReplyTexts().has(messageId))
+			throw new ReactionRefused(`${messageId} is not a reply to react to`);
+		await this.noteReaction(messageId, emoji);
+	}
+
+	private async noteReaction(messageId: string, emoji: string): Promise<void> {
+		await this.appendRecord({
+			type: "reaction",
+			...buildRecordBase(this.channel, this.nextRecordId),
+			messageId,
+			emoji: reactionEmoji(emoji),
+		});
+	}
+
+	/** each finished, still-shown reply's words as they stand now, edits included */
+	private assistantReplyTexts(): Map<string, string> {
+		const hidden = hiddenWebMessageIds(this.records);
+		const texts = new Map<string, string>();
+		for (const record of this.records) {
+			if (record.type === "outbound" && !record.control) {
+				const messageId = record.webMessageId || record.messageIds[0];
+				if (messageId && !hidden.has(messageId)) texts.set(messageId, record.text);
+			}
+			if (record.type === "message_edit" && texts.has(record.messageId)) texts.set(record.messageId, record.text);
+		}
+		return texts;
+	}
+
+	/** your reactions to its replies since a turn last heard them, each message's latest change once */
+	pendingReactionNotes(): { texts: string[]; throughRecordId: number } | undefined {
+		const heardUpTo = this.lastNotedReactionRecordId;
+		if (!this.records.some((record) => record.type === "reaction" && record.recordId > heardUpTo)) return undefined;
+		const replies = this.assistantReplyTexts();
+		const before = new Map<string, string>();
+		const after = new Map<string, string>();
+		let throughRecordId = 0;
+		for (const record of this.records) {
+			if (record.type !== "reaction" || !replies.has(record.messageId)) continue;
+			if (record.recordId <= heardUpTo) {
+				before.set(record.messageId, record.emoji);
+				continue;
+			}
+			after.set(record.messageId, record.emoji);
+			throughRecordId = record.recordId;
+		}
+		const lines = [...after].flatMap(([messageId, emoji]) => {
+			const was = before.get(messageId) ?? "";
+			if (was === emoji) return [];
+			return [reactionNoteLine({ before: was, after: emoji, text: replies.get(messageId) ?? "" })];
+		});
+		if (throughRecordId === 0) return undefined;
+		return { texts: lines.length ? [lines.join("\n")] : [], throughRecordId };
+	}
+
+	/** mark your reactions as heard, so the next turn does not carry them a second time */
+	async noteReactionsDelivered(throughRecordId: number): Promise<void> {
+		await this.appendRecord({
+			type: "reaction_noted",
 			...buildRecordBase(this.channel, this.nextRecordId),
 			throughRecordId,
 		});

@@ -137,6 +137,14 @@ export const IconSticker = glyph(
     <circle cx="13.2" cy="11" r="1" fill="currentColor" stroke="none" />
   </>,
 );
+export const IconSmile = glyph(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8.5 14.5a4.6 4.6 0 0 0 7 0" />
+    <circle cx="9" cy="10" r="1" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="10" r="1" fill="currentColor" stroke="none" />
+  </>,
+);
 export const IconPaperclip = glyph(
   <path d="M15.4 7.1 8.7 13.8a2.9 2.9 0 0 0 4.1 4.1l6.7-6.7a4.9 4.9 0 0 0-6.9-6.9L5.8 11a6.8 6.8 0 0 0 9.6 9.6l3.3-3.3" />,
 );

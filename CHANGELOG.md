@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- React to messages with an emoji in the WebUI chat. The agent gets a `react` tool and puts one emoji on any of your messages: each message in its prompt now ends its header with a short `#id` to name it by. You react to its replies from the face in a reply's corner (shown on hover, or a tap on touch), or tap your reaction to change it; picking the same one takes it back. Your reactions don't wake the agent. It hears them as a note at the start of its next turn, quoting the start of each reply. Discord and QQ chats don't get the tool.
+
 ## 1.8.0 - 2026-12-18
 
 ### Added

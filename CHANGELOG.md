@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.0 - 2026-12-18
+
+### Added
+
+- Show the WebUI conversation as texts: every paragraph becomes its own bubble, on both sides, like a phone's messages. Lists and code blocks stay whole, and photos, link cards, code, quotes and tables sit on the page without a bubble. Switch between letters (the page as before) and texts in quick settings or the new appearance tab in settings, where their bubbles come in paper, oat, sage, moss or clay. The choice is kept per device.
+- In texts, a reply that arrives while you watch comes out one bubble at a time behind a typing mark, at a typing pace however fast the model writes. History still shows whole.
+
+### Fixed
+
+- Stop WebUI code blocks from showing a tinted band behind each line.
+
 ## 1.7.0 - 2026-12-17
 
 ### Changed

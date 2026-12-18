@@ -1,13 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* The phone mockup has a 372px interior (392px frame minus its two 10px
-   bezels). Scale rem-based typography, controls and spacing together up to
-   the 430px phone size, without enlarging viewport units or safe-area insets.
-   Narrow phones keep at least the original 16px base; desktop is unchanged. */
+/* Phones keep the plain 16px rem base. There used to be a mockup-matching
+   scale here, removed on purpose; to bring it back, add to the html rule below:
+     font-size: clamp(16px, calc(100vw / 23.25), calc(16px * 430 / 372));
+   The phone mockup has a 372px interior (392px frame minus its two 10px
+   bezels). That line scaled rem-based typography, controls and spacing
+   together up to the 430px phone size (about 1.156x, an 18.5px base), without
+   enlarging viewport units or safe-area insets. Phones 372px wide or narrower
+   stayed at 16px, and desktop was unchanged. */
 @media (max-width: 700px) {
   html {
-    font-size: clamp(16px, calc(100vw / 23.25), calc(16px * 430 / 372));
     /* One mobile text weight, shared by inherited text, controls, and font shorthands. */
     --font-weight-normal: 500;
     font-weight: var(--font-weight-normal);

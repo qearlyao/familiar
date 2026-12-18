@@ -59,6 +59,32 @@ describe("chat markdown media layout", () => {
 
 		assert.deepEqual(tree, before);
 	});
+
+	it("drops the line breaks that bordered a split image, so the words don't open on an empty line", () => {
+		const url = "https://example.com/meme.png";
+		const tree = {
+			type: "root" as const,
+			children: [
+				{
+					type: "paragraph" as const,
+					children: [
+						{ type: "text" as const, value: "look\n" },
+						{ type: "image" as const, url, alt: "meme" },
+						{ type: "text" as const, value: "\nstill bored" },
+					],
+				},
+			],
+		};
+
+		remarkImageParagraphs()(tree);
+
+		const data = { hProperties: { className: CHAT_MARKDOWN_MEDIA_SPLIT_CLASS } };
+		assert.deepEqual(tree.children, [
+			{ type: "paragraph", data, children: [{ type: "text", value: "look" }] },
+			{ type: "paragraph", data, children: [{ type: "image", url, alt: "meme" }] },
+			{ type: "paragraph", data, children: [{ type: "text", value: "still bored" }] },
+		]);
+	});
 });
 
 describe("chat markdown bubbles", () => {

@@ -22,6 +22,17 @@ function bareImage(node: PhrasingContent): Image | undefined {
   return IMAGE_URL_RE.test(node.url) ? { type: "image", url: node.url, alt: "" } : undefined;
 }
 
+/** The words left beside an image keep the line breaks that bordered it; paragraphs keep their
+    whitespace (pre-wrap), so a leading one would open the text with an empty line. */
+function trimEdges(children: PhrasingContent[]): PhrasingContent[] {
+  const trimmed = [...children];
+  const first = trimmed[0];
+  if (first?.type === "text") trimmed[0] = { ...first, value: first.value.trimStart() };
+  const last = trimmed.at(-1);
+  if (last?.type === "text") trimmed[trimmed.length - 1] = { ...last, value: last.value.trimEnd() };
+  return trimmed;
+}
+
 function splitImageParagraph(parent: Paragraph): RootContent[] {
   const children = parent.children.map((child) => bareImage(child) ?? child);
   if (!children.some((child) => child.type === "image")) return [parent];
@@ -35,12 +46,12 @@ function splitImageParagraph(parent: Paragraph): RootContent[] {
       continue;
     }
 
-    if (hasVisibleChildren(textChildren)) blocks.push(paragraph(textChildren, true));
+    if (hasVisibleChildren(textChildren)) blocks.push(paragraph(trimEdges(textChildren), true));
     textChildren = [];
     blocks.push(paragraph([child], true));
   }
 
-  if (hasVisibleChildren(textChildren)) blocks.push(paragraph(textChildren, true));
+  if (hasVisibleChildren(textChildren)) blocks.push(paragraph(trimEdges(textChildren), true));
   return blocks.length > 0 ? blocks : [parent];
 }
 

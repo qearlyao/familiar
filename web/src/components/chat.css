@@ -33,7 +33,13 @@
 /* ---------- shell + rail (1a) ---------- */
 /* Continue the room color through the document canvas and overscroll areas. */
 html:has(.familiar-shell), body:has(.familiar-shell) { background: #d3c9ba; }
-.familiar-shell { background: #2b1901; padding: 0.875rem; gap: 0.875rem; font-family: Figtree, sans-serif; }
+.familiar-shell {
+  background: #2b1901; padding: 0.875rem; gap: 0.875rem; font-family: Figtree, sans-serif;
+  /* The phone room bar dips into the home-indicator inset instead of sitting on top of it.
+     --mobile-nav-clear is the bar's top edge, measured from the bottom of the screen. */
+  --mobile-nav-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) - 0.625rem));
+  --mobile-nav-clear: calc(3.875rem + var(--mobile-nav-bottom));
+}
 /* Installed WebKit can exclude safe-area space from dynamic viewport heights.
    Size the whole room to the full viewport; controls retain their safe-area padding.
    https://bugs.webkit.org/show_bug.cgi?id=254868 */
@@ -819,7 +825,7 @@ html:has(.familiar-shell), body:has(.familiar-shell) { background: #d3c9ba; }
   /* The portaled viewer takes precedence over the room beneath it. */
   :is(html, body):has(.viewer[data-state="open"]) { background: #241503; }
   .room-mobile-nav {
-    display: flex; position: fixed; left: 1rem; right: 1rem; bottom: max(1.25rem, env(safe-area-inset-bottom)); z-index: 40; padding: 0.4375rem; border-radius: 62.4375rem;
+    display: flex; position: fixed; left: 1rem; right: 1rem; bottom: var(--mobile-nav-bottom); z-index: 40; padding: 0.4375rem; border-radius: 62.4375rem;
     background: #2b1901; justify-content: space-between; box-shadow: 0 1.125rem 2.125rem -1.125rem rgba(43, 25, 1, 0.7);
   }
   .room-mobile-nav button { width: 3rem; height: 3rem; border: 0; border-radius: 62.4375rem; background: transparent; color: #d3c9ba; display: grid; place-items: center; }
@@ -865,7 +871,7 @@ html:has(.familiar-shell), body:has(.familiar-shell) { background: #d3c9ba; }
 
   /* Keep boundary gestures in the conversation instead of handing them to the
      document, which can move the room during Safari's rubber-band scrolling. */
-  .chat-scroll { overscroll-behavior-y: contain; padding: 1.125rem 1.25rem calc(0.5rem + 4.0625rem + 1rem + 3.875rem + max(1.25rem, env(safe-area-inset-bottom))); }
+  .chat-scroll { overscroll-behavior-y: contain; padding: 1.125rem 1.25rem calc(0.5rem + 4.0625rem + 0.75rem + var(--mobile-nav-clear)); }
   .chat-message-list { gap: 1.5rem; }
   .chat-turn-group { gap: 1.5rem; }
   .chat-assistant-turn, .chat-turn-steps { padding-left: 0.875rem; }
@@ -882,7 +888,7 @@ html:has(.familiar-shell), body:has(.familiar-shell) { background: #d3c9ba; }
 
   /* Anchor both floating controls to the viewport. A room-relative composer
      moves with the document during Safari overscroll while the fixed nav stays put. */
-  .composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 0 1rem calc(1rem + 3.875rem + max(1.25rem, env(safe-area-inset-bottom))); pointer-events: none; }
+  .composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 0 1rem calc(0.75rem + var(--mobile-nav-clear)); pointer-events: none; }
   .composer-inner { pointer-events: auto; }
   .composer-veil { display: none; }
   .composer-box { gap: 0.25rem; padding: 0.5rem 0.5rem 0.5rem 0.875rem; border-radius: 1.5rem; box-shadow: 0 1.125rem 2.125rem -1.125rem rgba(43, 25, 1, 0.45); }

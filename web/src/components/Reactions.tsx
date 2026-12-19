@@ -9,6 +9,8 @@ const QUICK_REACTIONS = ["❤️", "😂", "🥹", "😮", "😢", "👍"];
 /** how long a finger rests on a reply before it counts as a press, and how far it may drift meanwhile */
 const PRESS_MS = 450;
 const PRESS_SLOP_PX = 10;
+/** how soon after a press's lift a click still belongs to that lift */
+const LIFT_CLICK_MS = 400;
 
 /** a page can't open the system's emoji panel itself; this says how to, where there's a shortcut */
 function emojiHint(): string {
@@ -156,6 +158,21 @@ export function ReactToReply({ emoji, copyText, onReact }: { emoji?: string; cop
     if (!turn || !group || !window.matchMedia("(hover: none)").matches) return;
     let timer: number | undefined;
     let start: { x: number; y: number } | undefined;
+    // the lift that ends a press is not also a tap on the turn. Chrome sends a click for that lift and iOS
+    // Safari doesn't, so only a click right after it is swallowed; one held for "the next click" ate the tap on +
+    let pressed = false;
+    let liftedAt = Number.NEGATIVE_INFINITY;
+    const lift = () => {
+      if (pressed) liftedAt = performance.now();
+      pressed = false;
+      cancel();
+    };
+    const click = (event: Event) => {
+      if (performance.now() - liftedAt > LIFT_CLICK_MS) return;
+      liftedAt = Number.NEGATIVE_INFINITY;
+      event.stopPropagation();
+      event.preventDefault();
+    };
     const cancel = () => {
       window.clearTimeout(timer);
       timer = undefined;
@@ -169,11 +186,7 @@ export function ReactToReply({ emoji, copyText, onReact }: { emoji?: string; cop
         timer = undefined;
         // the strip rises just above the finger, so the finger doesn't cover it
         setOpen({ from: "press", top: pointer.clientY - turn.getBoundingClientRect().top });
-        // the lift that ends the press is not also a tap on the turn
-        window.addEventListener("click", (click) => {
-          click.stopPropagation();
-          click.preventDefault();
-        }, { capture: true, once: true });
+        pressed = true;
       }, PRESS_MS);
     };
     const move = (event: Event) => {
@@ -184,15 +197,17 @@ export function ReactToReply({ emoji, copyText, onReact }: { emoji?: string; cop
     const menu = (event: Event) => event.preventDefault();
     group.addEventListener("pointerdown", down);
     group.addEventListener("pointermove", move);
-    group.addEventListener("pointerup", cancel);
-    group.addEventListener("pointercancel", cancel);
+    group.addEventListener("pointerup", lift);
+    group.addEventListener("click", click, { capture: true });
+    group.addEventListener("pointercancel", lift);
     group.addEventListener("contextmenu", menu);
     return () => {
       cancel();
       group.removeEventListener("pointerdown", down);
       group.removeEventListener("pointermove", move);
-      group.removeEventListener("pointerup", cancel);
-      group.removeEventListener("pointercancel", cancel);
+      group.removeEventListener("pointerup", lift);
+      group.removeEventListener("click", click, { capture: true });
+      group.removeEventListener("pointercancel", lift);
       group.removeEventListener("contextmenu", menu);
     };
   }, []);

@@ -42,12 +42,12 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@earendil-works/pi-agent-core": "1.9.0",
-		"@earendil-works/pi-ai": "1.9.0",
-		"@earendil-works/pi-codemode": "1.9.0",
-		"@earendil-works/pi-coding-agent": "1.9.0",
-		"@earendil-works/pi-mcp": "1.9.0",
-		"@earendil-works/pi-schema": "1.9.0",
+		"@earendil-works/pi-agent-core": "1.10.0",
+		"@earendil-works/pi-ai": "1.10.0",
+		"@earendil-works/pi-codemode": "1.10.0",
+		"@earendil-works/pi-coding-agent": "1.10.0",
+		"@earendil-works/pi-mcp": "1.10.0",
+		"@earendil-works/pi-schema": "1.10.0",
 		"better-sqlite3": "^12.10.0",
 		"cross-spawn": "^7.0.6",
 		"discord.js": "^14.27.0",

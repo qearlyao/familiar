@@ -9,10 +9,15 @@ export class ReactionRefused extends Error {
 	override name = "ReactionRefused";
 }
 
+/** whether the text is exactly one emoji; the web's picker asks this of what you type, too */
+export function isSingleEmoji(text: string): boolean {
+	return SINGLE_EMOJI.test(text);
+}
+
 /** a reaction as it is kept: one emoji, or empty to take one back. anything else is refused, not trimmed down */
 export function reactionEmoji(input: string): string {
 	const emoji = input.trim();
-	if (emoji && !SINGLE_EMOJI.test(emoji)) throw new ReactionRefused(`a reaction is a single emoji, not "${input}"`);
+	if (emoji && !isSingleEmoji(emoji)) throw new ReactionRefused(`a reaction is a single emoji, not "${input}"`);
 	return emoji;
 }
 

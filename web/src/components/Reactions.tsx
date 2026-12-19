@@ -1,13 +1,31 @@
-import { useEffect, useRef, useState } from "react";
-import { IconCheck, IconCopy, IconSmile } from "./organicIcons";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { isSingleEmoji } from "../../../src/conversation/reactions.js";
+import { IconCheck, IconCopy, IconPlus, IconSmile } from "./organicIcons";
 import "./reactions.css";
 
-/** the few you'd reach for; the agent can use any emoji, but a tap only needs these */
+/** the few you'd reach for; + takes any other from the device's own emoji */
 const QUICK_REACTIONS = ["❤️", "😂", "🥹", "😮", "😢", "👍"];
 
 /** how long a finger rests on a reply before it counts as a press, and how far it may drift meanwhile */
 const PRESS_MS = 450;
 const PRESS_SLOP_PX = 10;
+
+/** a page can't open the system's emoji panel itself; this says how to, where there's a shortcut */
+function emojiHint(): string {
+  const platform = navigator.userAgent;
+  if (/iPhone|iPad|Android/.test(platform)) return "tap 😀 on your keyboard";
+  if (/Mac/.test(platform)) return "⌃⌘ space for emoji";
+  if (/Windows/.test(platform)) return "win + . for emoji";
+  return "type an emoji";
+}
+
+/** the first emoji in what was typed or picked, if there is one */
+function firstEmoji(text: string): string | undefined {
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)) {
+    if (isSingleEmoji(segment)) return segment;
+  }
+  return undefined;
+}
 
 /** the emoji the other side put on a message, sitting on its edge */
 export function ReactionBadge({ emoji, side }: { emoji?: string; side: "yours" | "theirs" }) {
@@ -19,17 +37,72 @@ export function ReactionBadge({ emoji, side }: { emoji?: string; side: "yours" |
   );
 }
 
+function Strip({ current, copyText, onPick, onClose }: { current?: string; copyText?: string; onPick: (emoji: string) => void; onClose: () => void }) {
+  const [picking, setPicking] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const copy = () =>
+    void navigator.clipboard.writeText(copyText ?? "").then(() => {
+      setCopied(true);
+      setTimeout(onClose, 700);
+    });
+  return (
+    <div className="chat-react-strip" role="menu" aria-label="react" data-picking={picking || undefined}>
+      {QUICK_REACTIONS.map((choice) => (
+        <button key={choice} type="button" role="menuitemradio" aria-checked={choice === current} onClick={() => onPick(choice === current ? "" : choice)}>
+          {choice}
+        </button>
+      ))}
+      <button
+        type="button"
+        role="menuitem"
+        className="chat-react-tool is-first"
+        aria-label="any emoji"
+        title="any emoji"
+        onClick={() => {
+          setPicking(true);
+          // focused in the tap itself, or a phone won't raise its keyboard
+          input.current?.focus();
+        }}
+      >
+        <IconPlus size={16} />
+      </button>
+      {/* always there, so the tap on + can focus it; it opens out only while picking */}
+      <input
+        ref={input}
+        className="chat-react-any"
+        aria-label="any emoji"
+        placeholder={emojiHint()}
+        enterKeyHint="done"
+        autoComplete="off"
+        tabIndex={picking ? 0 : -1}
+        onChange={(event) => {
+          const emoji = firstEmoji(event.target.value);
+          if (emoji) onPick(emoji);
+          else event.target.value = "";
+        }}
+      />
+      {copyText && (
+        <button type="button" role="menuitem" className="chat-react-tool" aria-label={copied ? "copied" : "copy the words"} onClick={copy}>
+          {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+        </button>
+      )}
+    </div>
+  );
+}
+
 type Opened = { from: "corner" | "badge" } | { from: "press"; top: number };
 
 /**
- * Your reaction on one of its replies, and the badge once you've picked. With a mouse, a quiet face in the
- * turn's corner shows on hover. On touch, a long press anywhere on the reply opens the strip where the finger
- * is; it takes over the press that would select text, so the strip carries copy too. Tapping the badge opens
- * it as well, and the emoji you already chose takes it back.
+ * Your reaction on one of its replies, and the badge once you've picked. With a mouse, a quiet face shows on
+ * hover, stuck to the reply: beside its name in letters, on its first bubble's corner in texts. On touch, a
+ * long press anywhere on the reply opens the strip where the finger is; it takes over the press that would
+ * select text, so the strip carries copy too. Tapping the badge opens it as well, and the emoji you already
+ * chose takes it back.
  */
 export function ReactToReply({ emoji, copyText, onReact }: { emoji?: string; copyText: string; onReact: (emoji: string) => void }) {
   const [open, setOpen] = useState<Opened>();
-  const [copied, setCopied] = useState(false);
+  const [place, setPlace] = useState<CSSProperties>();
   const corner = useRef<HTMLDivElement>(null);
   const badge = useRef<HTMLDivElement>(null);
   const press = useRef<HTMLDivElement>(null);
@@ -47,6 +120,34 @@ export function ReactToReply({ emoji, copyText, onReact }: { emoji?: string; cop
       document.removeEventListener("keydown", close);
     };
   }, [open]);
+
+  // the face follows the reply's name, or its first bubble, wherever they land as the room resizes
+  useLayoutEffect(() => {
+    const face = corner.current;
+    const turn = face?.offsetParent;
+    const group = face?.closest(".chat-turn-group");
+    if (!face || !turn || !group || !window.matchMedia("(hover: hover)").matches) return;
+    const measure = () => {
+      const bubble = group.querySelector(".chat-bubble:not(.is-bare)") ?? group.querySelector(".chat-bubble");
+      const speaker = group.querySelector(".chat-assistant-turn > .chat-speaker");
+      if (!bubble && !speaker) return setPlace(undefined);
+      // the name's own words, not its row: the row stretches across the turn
+      const words = document.createRange();
+      if (speaker) words.selectNodeContents(speaker);
+      const at = bubble ? bubble.getBoundingClientRect() : words.getBoundingClientRect();
+      const origin = turn.getBoundingClientRect();
+      const size = face.offsetWidth;
+      setPlace(
+        bubble
+          ? { left: at.right - origin.left - size * 0.45, top: at.top - origin.top - size * 0.55 }
+          : { left: at.right - origin.left + 4, top: at.top - origin.top + (at.height - size) / 2 },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, []);
 
   // the long press, on the whole turn group (a reply's tool rows included), for touch only
   useEffect(() => {
@@ -96,45 +197,24 @@ export function ReactToReply({ emoji, copyText, onReact }: { emoji?: string; cop
     };
   }, []);
 
+  const close = () => setOpen(undefined);
   const pick = (choice: string) => {
-    setOpen(undefined);
-    onReact(choice === emoji ? "" : choice);
+    close();
+    onReact(choice);
   };
-  const copy = () =>
-    void navigator.clipboard.writeText(copyText).then(() => {
-      setCopied(true);
-      setTimeout(() => {
-        setCopied(false);
-        setOpen(undefined);
-      }, 700);
-    });
-  const strip = (withCopy = false) => (
-    <div className="chat-react-strip" role="menu" aria-label="react">
-      {QUICK_REACTIONS.map((choice) => (
-        <button key={choice} type="button" role="menuitemradio" aria-checked={choice === emoji} onClick={() => pick(choice)}>
-          {choice}
-        </button>
-      ))}
-      {withCopy && copyText && (
-        <button type="button" role="menuitem" className="chat-react-copy" aria-label={copied ? "copied" : "copy the words"} onClick={copy}>
-          {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-        </button>
-      )}
-    </div>
-  );
   const toggle = (from: "corner" | "badge") => setOpen((was) => (was?.from === from ? undefined : { from }));
 
   return (
     <>
-      <div ref={corner} className="chat-react-corner" data-open={open?.from === "corner" || undefined}>
+      <div ref={corner} className="chat-react-corner" style={place} data-open={open?.from === "corner" || undefined}>
         <button type="button" className="chat-react-trigger" aria-expanded={open?.from === "corner"} title="react" aria-label="react" onClick={() => toggle("corner")}>
           <IconSmile size={15} />
         </button>
-        {open?.from === "corner" && strip()}
+        {open?.from === "corner" && <Strip current={emoji} onPick={pick} onClose={close} />}
       </div>
       {open?.from === "press" && (
         <div ref={press} className="chat-react-press" style={{ top: open.top }}>
-          {strip(true)}
+          <Strip current={emoji} copyText={copyText} onPick={pick} onClose={close} />
         </div>
       )}
       {emoji && (
@@ -142,7 +222,7 @@ export function ReactToReply({ emoji, copyText, onReact }: { emoji?: string; cop
           <button type="button" className="chat-reaction" data-side="theirs" aria-expanded={open?.from === "badge"} aria-label={`you reacted ${emoji}; change it`} onClick={() => toggle("badge")}>
             {emoji}
           </button>
-          {open?.from === "badge" && strip()}
+          {open?.from === "badge" && <Strip current={emoji} onPick={pick} onClose={close} />}
         </div>
       )}
     </>

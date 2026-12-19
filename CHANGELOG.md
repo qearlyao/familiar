@@ -4,7 +4,7 @@
 
 ### Added
 
-- React to messages with an emoji in the WebUI chat. The agent gets a `react` tool and puts one emoji on any of your messages: each message in its prompt now ends its header with a short `#id` to name it by. You react to its replies by long-pressing one on a phone, where the strip also offers copy, or with the face that shows in a reply's corner on hover. Tap your reaction to change it; picking the same one takes it back. Your reactions don't wake the agent. It hears them as a note at the start of its next turn, quoting the start of each reply. Discord and QQ chats don't get the tool.
+- React to messages with an emoji in the WebUI chat. The agent gets a `react` tool and puts one emoji on any of your messages: each message in its prompt now ends its header with a short `#id` to name it by. You react to its replies by long-pressing one on a phone, where the strip also offers copy, or with the face that shows beside the reply on hover (next to its name in letters, on its first bubble's corner in texts). Six emojis are a tap away, and + takes any other from your keyboard or the system emoji panel. Tap your reaction to change it; picking the same one takes it back. Your reactions don't wake the agent. It hears them as a note at the start of its next turn, quoting the start of each reply. Discord and QQ chats don't get the tool.
 
 ## 1.8.0 - 2026-12-18
 

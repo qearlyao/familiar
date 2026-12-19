@@ -1,10 +1,20 @@
 # Changelog
 
-## Unreleased
+## 1.8.1 - 2026-12-19
 
 ### Added
 
 - React to messages with an emoji in the WebUI chat. The agent gets a `react` tool and puts one emoji on any of your messages: each message in its prompt now ends its header with a short `#id` to name it by. You react to its replies by long-pressing one on a phone, where the strip also offers copy, or with the face that shows beside the reply on hover (next to its name in letters, centred beside its first bubble in texts). Six emojis are a tap away, and + takes any other from your keyboard or the system emoji panel. Tap your reaction to change it; picking the same one takes it back. Your reactions don't wake the agent. It hears them as a note at the start of its next turn, quoting the start of each reply. Discord and QQ chats don't get the tool.
+
+### Changed
+
+- Update pi to 1.10.0. Closing a stdio MCP server, when you turn it off or restart, now gives up after a few seconds instead of hanging when the server's launcher left a process behind, and codemode scripts find a tool even if they get its name's case or punctuation slightly wrong.
+
+### Fixed
+
+- Make the WebUI's copy buttons work when it's opened over plain http, such as at a LAN address, where browsers offer no Clipboard API.
+- Stop a WebUI bubble from opening on an empty line when you send words under a meme.
+- Remove the last reply's retry, edit and delete row as soon as you send, instead of leaving a gap until the next reply starts.
 
 ## 1.8.0 - 2026-12-18
 

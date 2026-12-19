@@ -252,7 +252,7 @@ export const MessageBubble = memo(function MessageBubble({
     <TurnView message={message}>
       <Attachments attachments={attachments} />
       {reactable ? (
-        <ReactToReply emoji={message.reaction} onReact={(emoji) => onReact(message.id, emoji)} />
+        <ReactToReply emoji={message.reaction} copyText={copyText} onReact={(emoji) => onReact(message.id, emoji)} />
       ) : (
         <ReactionBadge emoji={message.reaction} side="theirs" />
       )}

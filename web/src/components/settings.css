@@ -327,7 +327,7 @@
   .settings-tab[aria-selected="true"] span { color: var(--ink); }
   .settings-tab[aria-selected="true"]::after { background: var(--olive); }
 
-  .settings-body { padding: 1.125rem 1.125rem calc(3.875rem + max(1.25rem, env(safe-area-inset-bottom)) + 1.5rem); scroll-padding-bottom: calc(3.875rem + max(1.25rem, env(safe-area-inset-bottom)) + 1rem); }
+  .settings-body { padding: 1.125rem 1.125rem calc(var(--mobile-nav-clear) + 1.5rem); scroll-padding-bottom: calc(var(--mobile-nav-clear) + 1rem); }
   .settings-source { display: none; }
   .settings-page { gap: 0.75rem; }
   .settings-card { gap: 0.875rem; padding: 1.25rem 1.125rem; border-radius: 1.5rem; }

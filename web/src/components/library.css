@@ -310,7 +310,7 @@
 }
 
 @media (max-width: 700px) {
-  .library-room { padding-bottom: calc(4.875rem + max(1.25rem, env(safe-area-inset-bottom))); }
+  .library-room { padding-bottom: calc(var(--mobile-nav-clear) + 1rem); }
   .library-header { align-items: center; padding: var(--mobile-page-top) 1.25rem 0; }
   .library-title-block > span { display: none; }
   .library-title-block h1 { font-size: 1.75rem; }

@@ -167,7 +167,7 @@
 
 /* 2a/2b: on a phone the shelf is the room, and opening a file takes the whole screen */
 @media (max-width: 700px) {
-  .kept { padding: var(--mobile-page-top) 1.25rem calc(3.875rem + max(1.5rem, env(safe-area-inset-bottom))); }
+  .kept { padding: var(--mobile-page-top) 1.25rem calc(var(--mobile-nav-clear) + 0.25rem); }
   .kept-back { display: grid; }
   .kept-shelf { width: auto; flex: 1; gap: 1rem; }
   .kept-head h2 { font-size: 1.875rem; }
@@ -181,7 +181,7 @@
 
   .kept-open {
     position: absolute; inset: 0; z-index: 3;
-    padding: var(--mobile-page-top) 1rem calc(3.875rem + max(1.5rem, env(safe-area-inset-bottom)));
+    padding: var(--mobile-page-top) 1rem calc(var(--mobile-nav-clear) + 0.25rem);
     display: flex; flex-direction: column; gap: 0.625rem; background: #d3c9ba;
   }
   .kept-bar { flex: none; display: flex; align-items: center; gap: 0.375rem; }

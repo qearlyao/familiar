@@ -35,7 +35,7 @@ async function exchange(runtime: ConversationRuntime, said: string, replied: str
 
 describe("reaction emoji", () => {
 	it("keeps one emoji, modifiers and joins included, and an empty one as a take-back", () => {
-		for (const emoji of ["❤️", "👍🏽", "👨‍👩‍👧", "🇯🇵", "1️⃣", "🥹"]) assert.equal(reactionEmoji(` ${emoji} `), emoji);
+		for (const emoji of ["❤️", "👍🏽", "👨‍👩‍👧", "🇯🇵", "1️⃣", "🥹", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "🧑🏻‍🤝‍🧑🏼", "🏽"]) assert.equal(reactionEmoji(` ${emoji} `), emoji);
 		assert.equal(reactionEmoji(""), "");
 	});
 

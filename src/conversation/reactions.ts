@@ -1,17 +1,21 @@
 import { opening } from "../util/text.js";
 
-// one emoji: a pictograph with its modifiers and joins, a flag, or a keycap
-const SINGLE_EMOJI =
-	/^(?:\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}\uFE0F?(?:\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}\uFE0F?(?:\p{Emoji_Modifier})?)*)$/u;
+// one emoji: a pictograph with its modifiers, tags and joins, a flag or a lone flag letter, a keycap, or a lone
+// skin tone. Checked against every emoji and skin tone in emojibase, so whatever a keyboard sends is kept.
+const PICTOGRAPH = String.raw`\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:[\u{E0020}-\u{E007E}]+\u{E007F})?`;
+const SINGLE_EMOJI = new RegExp(
+	String.raw`^(?:\p{Regional_Indicator}{1,2}|[#*0-9]\uFE0F?\u20E3|\p{Emoji_Modifier}|${PICTOGRAPH}(?:\u200D${PICTOGRAPH})*)$`,
+	"u",
+);
+
+/** whether the text is exactly one emoji; the web's + field asks this of what you type, too */
+export function isSingleEmoji(text: string): boolean {
+	return SINGLE_EMOJI.test(text);
+}
 
 /** a reaction that can't be kept: not one emoji, or nothing there to put it on */
 export class ReactionRefused extends Error {
 	override name = "ReactionRefused";
-}
-
-/** whether the text is exactly one emoji; the web's picker asks this of what you type, too */
-export function isSingleEmoji(text: string): boolean {
-	return SINGLE_EMOJI.test(text);
 }
 
 /** a reaction as it is kept: one emoji, or empty to take one back. anything else is refused, not trimmed down */

@@ -95,7 +95,7 @@ type Opened = { from: "corner" | "badge" } | { from: "press"; top: number };
 
 /**
  * Your reaction on one of its replies, and the badge once you've picked. With a mouse, a quiet face shows on
- * hover, stuck to the reply: beside its name in letters, on its first bubble's corner in texts. On touch, a
+ * hover, stuck to the reply: beside its name in letters, centred beside its first bubble in texts. On touch, a
  * long press anywhere on the reply opens the strip where the finger is; it takes over the press that would
  * select text, so the strip carries copy too. Tapping the badge opens it as well, and the emoji you already
  * chose takes it back.
@@ -139,7 +139,7 @@ export function ReactToReply({ emoji, copyText, onReact }: { emoji?: string; cop
       const size = face.offsetWidth;
       setPlace(
         bubble
-          ? { left: at.right - origin.left - size * 0.45, top: at.top - origin.top - size * 0.55 }
+          ? { left: at.right - origin.left + 6, top: at.top - origin.top + (at.height - size) / 2 }
           : { left: at.right - origin.left + 4, top: at.top - origin.top + (at.height - size) / 2 },
       );
     };

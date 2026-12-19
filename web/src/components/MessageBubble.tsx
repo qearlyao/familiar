@@ -9,6 +9,7 @@ import { ReactionBadge, ReactToReply } from "./Reactions";
 import { TurnView } from "./TurnView";
 import { ErrorNotice } from "./steps/ErrorNotice";
 import { withoutSilentMarker } from "@/lib/silentMarker";
+import { copyToClipboard } from "@/lib/clipboard";
 import { TextsMode } from "@/lib/messageLook";
 import { IconAgain, IconCheck, IconChevronDown, IconChevronUp, IconClock, IconCopy, IconEdit, IconFern, IconKeep, IconMic, IconX } from "./organicIcons";
 
@@ -241,10 +242,10 @@ export const MessageBubble = memo(function MessageBubble({
   const showActions = (onRetry || onDelete || canEdit || onKeep) && (hasBody || attachments.length > 0);
   const copyText = withoutSilentMarker(text).trim();
   const copy = () =>
-    void navigator.clipboard.writeText(copyText).then(() => {
+    void copyToClipboard(copyText).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1400);
-    });
+    }, (error) => console.error("[message] copy failed", error));
   // a reaction answers words it said out loud, never a quiet turn's private ones
   const reactable = !!onReact && !message.silent && message.steps.some((step) => step.kind === "text" && withoutSilentMarker(step.text).trim());
   if (attachments.length === 0 && !showActions && !message.reaction && !reactable) return <TurnView message={message} />;

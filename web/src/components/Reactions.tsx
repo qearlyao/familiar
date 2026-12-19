@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { isSingleEmoji } from "../../../src/conversation/reactions.js";
+import { copyToClipboard } from "@/lib/clipboard";
 import { IconCheck, IconCopy, IconPlus, IconSmile } from "./organicIcons";
 import "./reactions.css";
 
@@ -44,10 +45,10 @@ function Strip({ current, copyText, onPick, onClose }: { current?: string; copyT
   const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const copy = () =>
-    void navigator.clipboard.writeText(copyText ?? "").then(() => {
+    void copyToClipboard(copyText ?? "").then(() => {
       setCopied(true);
       setTimeout(onClose, 700);
-    });
+    }, (error) => console.error("[reactions] copy failed", error));
   return (
     <div className="chat-react-strip" role="menu" aria-label="react" data-picking={picking || undefined}>
       {QUICK_REACTIONS.map((choice) => (

@@ -12,7 +12,7 @@ import {
 import { isMcpInputSchemaDeclarable } from "@earendil-works/pi-mcp";
 import { BUILTIN_TOOLS, MCP_EXPOSURES } from "../config/enums.js";
 import type { Config, ToolReach } from "../config/index.js";
-import type { ChatLogRecord, StoredAttachment } from "../conversation/chat-log.js";
+import { type ChatLogRecord, isWebChannelKey, type StoredAttachment } from "../conversation/chat-log.js";
 import type { GeneratedMediaSink } from "../media/generated-media.js";
 import { createImageGenTool } from "../media/image-gen.js";
 import { createSendFileTool } from "../media/send-file.js";
@@ -22,12 +22,18 @@ import { createCodemodeTool } from "../tools/codemode.js";
 import { createCronTool } from "../tools/cron.js";
 import { createKeepMomentTool } from "../tools/keep-moment.js";
 import { loadedToolNames, type McpHub } from "../tools/mcp.js";
+import { createReactTool, type ReactTarget } from "../tools/react.js";
 import { createToolSearchTool } from "../tools/tool-search.js";
 import { createWebTools } from "../web-tools/index.js";
 import { BASH_DESCRIPTION, EDIT_DESCRIPTION, READ_DESCRIPTION, WRITE_DESCRIPTION } from "./tool-descriptions.js";
 import type { FamiliarAgentSession } from "./types.js";
 
 /** everything a session's tools are built from; one per session, rebuilt whenever its tool list is */
+/** what tools reach of the conversation a session is having */
+export interface ToolConversation extends ReactTarget {
+	getRecords(): readonly ChatLogRecord[];
+}
+
 export interface ToolContext {
 	config: Config;
 	sessionKey: string;
@@ -38,7 +44,7 @@ export interface ToolContext {
 	agent: () => Agent;
 	paused: ReadonlySet<string>;
 	/** the conversation a session is having, when it has one (a voice call or a one-off job doesn't) */
-	records: (sessionKey: string) => Promise<readonly ChatLogRecord[] | undefined>;
+	conversation: (sessionKey: string) => Promise<ToolConversation | undefined>;
 	personaName: () => string;
 }
 
@@ -89,10 +95,12 @@ export function createFamiliarTools(ctx: ToolContext): AgentTool<any>[] {
 			? []
 			: [
 					createKeepMomentTool(config, {
-						records: () => ctx.records(ctx.sessionKey),
+						records: async () => (await ctx.conversation(ctx.sessionKey))?.getRecords(),
 						personaName: ctx.personaName,
 					}),
 				]),
+		// reactions are drawn only in the web chat, so only a web chat's session holds the tool
+		...(isWebChannelKey(ctx.sessionKey) ? [createReactTool(() => ctx.conversation(ctx.sessionKey))] : []),
 		...createWebTools(),
 		...ctx.memory.memoryTools(),
 	];

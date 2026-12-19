@@ -34,7 +34,8 @@ export function createAgentWorkQueue(deps: { familiarAgent: FamiliarAgent }) {
 				const promptImages = await promptImagesFromAttachments(attachments);
 				const input = [prompt, promptImages.promptSuffix].filter(Boolean).join("\n");
 				const ambientQuery = runtime.ambientQueryForActiveJob(jobId);
-				const notes = runtime.notesForActiveJob(jobId);
+				const reactions = runtime.pendingReactionNotes();
+				const notes = [...runtime.notesForActiveJob(jobId), ...(reactions?.texts ?? [])];
 				const reply = await deps.familiarAgent.prompt(runtime.channelKey, input, promptImages.images, onEvent, {
 					...(ambientQuery !== undefined ? { ambientQuery } : {}),
 					...(notes.length ? { notes } : {}),
@@ -42,6 +43,7 @@ export function createAgentWorkQueue(deps: { familiarAgent: FamiliarAgent }) {
 					onTurnEnd,
 				});
 				if (!runtime.hasActiveJob(jobId)) throw canceledJobError();
+				if (reactions) await runtime.noteReactionsDelivered(reactions.throughRecordId);
 				return reply;
 			} finally {
 				if (activeAgentOwner === runtime.channelKey) activeAgentOwner = undefined;
@@ -64,13 +66,16 @@ export function createAgentWorkQueue(deps: { familiarAgent: FamiliarAgent }) {
 			if (message === HEARTBEAT_SKIPPED || message === CRON_SKIPPED) return message;
 			// a scheduled turn has no slice of its own, so a call kept since the last turn rides along with it
 			const pending = runtime.pendingCallNotes();
+			const reactions = runtime.pendingReactionNotes();
+			const notes = [...(pending?.texts ?? []), ...(reactions?.texts ?? [])];
 			activeAgentOwner = runtime.channelKey;
 			try {
 				const reply = await deps.familiarAgent.promptMessage(runtime.channelKey, message, onEvent, {
 					...options,
-					notes: pending?.texts,
+					notes,
 				});
 				if (pending) await runtime.noteCallsDelivered(pending.throughRecordId);
+				if (reactions) await runtime.noteReactionsDelivered(reactions.throughRecordId);
 				return reply;
 			} finally {
 				if (activeAgentOwner === runtime.channelKey) activeAgentOwner = undefined;

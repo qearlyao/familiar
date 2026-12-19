@@ -89,6 +89,7 @@ export const BUILTIN_TOOLS = [
 	"image_gen",
 	"send_file",
 	"keep_moment",
+	"react",
 	"search_web",
 	"fetch_web",
 	"memory_recall",

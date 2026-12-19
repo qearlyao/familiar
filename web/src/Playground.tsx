@@ -17,6 +17,7 @@ const fixtures: Message[] = [
     id: "u-0",
     role: "user",
     who: "you",
+    reaction: "🥹",
     ts: now - 40 * minute,
     steps: [
       { kind: "text", id: "u-0-t", text: "back from the market, the plums were finally in\n\nalso i think i want to try the bread thing again this weekend? the one that failed in october", complete: true },
@@ -26,6 +27,7 @@ const fixtures: Message[] = [
     id: "a-0",
     role: "assistant",
     who: "ghost",
+    reaction: "😂",
     ts: now - 39 * minute,
     steps: [
       {
@@ -381,7 +383,7 @@ const STREAMED = [
 ].join("\n\n");
 
 /** The demo talk: the fixtures, a streamed reply under `?demo&stream`, and whatever you send. */
-function useDemoTalk(): [Message[], (text: string) => Promise<void>] {
+function useDemoTalk(): [Message[], (text: string) => Promise<void>, (messageId: string, emoji: string) => void] {
   const [messages, setMessages] = useState(fixtures);
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).has("stream")) return;
@@ -404,11 +406,13 @@ function useDemoTalk(): [Message[], (text: string) => Promise<void>] {
       ...prev,
       { id: `u-sent-${prev.length}`, role: "user", who: "you", ts: Date.now(), steps: [{ kind: "text", id: `u-sent-${prev.length}-t`, text, complete: true }] },
     ]);
-  return [messages, send];
+  const react = (messageId: string, emoji: string) =>
+    setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reaction: emoji || undefined } : m)));
+  return [messages, send, react];
 }
 
 export function Playground() {
-  const [messages, send] = useDemoTalk();
+  const [messages, send, react] = useDemoTalk();
   const [settings, setSettings] = useState(false);
   const go = (demo: string) => setSettings(demo === "settings");
   return (
@@ -421,7 +425,7 @@ export function Playground() {
             <>
               <Header connection="open" personaName="ghost" sessions={sessions} activeSessionKey="web:main" onSelectSession={() => undefined} onNewChat={() => undefined} onOpenSettings={() => go("settings")} streaming={false} />
               <div className="chat-divider" />
-              <MessageList messages={messages} personaName="ghost" historyLoaded={true} onRetry={() => undefined} onDelete={() => undefined} />
+              <MessageList messages={messages} personaName="ghost" historyLoaded={true} onRetry={() => undefined} onDelete={() => undefined} onReact={react} />
               <Composer onSend={send} onAbort={() => undefined} streaming={false} />
             </>
           )}

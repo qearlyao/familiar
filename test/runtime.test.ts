@@ -82,7 +82,7 @@ describe("ConversationRuntime", () => {
 
 			const dispatch = runtime.beginNextJob();
 			assert.ok(dispatch);
-			assert.match(dispatch.prompt, /\[qearlyao uid:owner @ .+\] mornig/);
+			assert.match(dispatch.prompt, /\[qearlyao uid:owner @ .+ #\d+\] mornig/);
 			assert.equal(runtime.ambientQueryForActiveJob(dispatch.job.jobId), "mornig");
 		} finally {
 			await runtime.disconnect();

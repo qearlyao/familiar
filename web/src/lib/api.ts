@@ -17,6 +17,7 @@ function wireToMessage(wire: WireMessage): Message {
     silent: wire.silent,
     call: wire.call,
     notice: wire.notice,
+    reaction: wire.reaction,
     ts: wire.ts,
   };
 }
@@ -455,6 +456,11 @@ export async function sendLatestAssistantAction(
 
 export async function editLatestAssistant(text: string, channelKey?: string): Promise<void> {
   await jsonRequest<void>("/api/web/edit", "POST", { channelKey, text }, "edit");
+}
+
+/** your reaction on one of its replies; an empty emoji takes it back */
+export async function reactToMessage(messageId: string, emoji: string, channelKey?: string): Promise<void> {
+  await jsonRequest<void>("/api/web/react", "POST", { channelKey, messageId, emoji }, "react");
 }
 
 export interface Meme {

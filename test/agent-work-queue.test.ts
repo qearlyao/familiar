@@ -23,9 +23,10 @@ describe("agent work queue", () => {
 			hasActiveJob: () => true,
 			ambientQueryForActiveJob: () => "mornig",
 			notesForActiveJob: () => [],
+			pendingReactionNotes: () => undefined,
 		} as unknown as ConversationRuntime;
 		const queue = createAgentWorkQueue({ familiarAgent });
-		const modelPrompt = "[qearlyao uid:owner @ 2026-05-09 11:34:16 GMT+8] mornig";
+		const modelPrompt = "[qearlyao uid:owner @ 2026-05-09 11:34:16 GMT+8 #3] mornig";
 
 		await queue.promptForRuntime(runtime, "job-1", modelPrompt);
 
@@ -45,6 +46,7 @@ describe("agent work queue", () => {
 		const runtime = {
 			channelKey: "web-web-owner",
 			pendingCallNotes: () => ({ texts: [call], throughRecordId: 7 }),
+			pendingReactionNotes: () => undefined,
 			noteCallsDelivered: async (through: number) => {
 				notedThrough = through;
 			},

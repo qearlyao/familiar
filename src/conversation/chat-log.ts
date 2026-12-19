@@ -232,6 +232,20 @@ export interface CallNotedChatRecord extends ChatRecordBase {
 	throughRecordId: number;
 }
 
+/** an emoji on a message, from whoever didn't write it: the agent on yours, you on its.
+    a message holds one; a later record replaces it, and an empty emoji takes it back */
+export interface ReactionChatRecord extends ChatRecordBase {
+	type: "reaction";
+	messageId: string;
+	emoji: string;
+}
+
+/** your reactions a turn has already heard, so a later turn does not hear them twice */
+export interface ReactionNotedChatRecord extends ChatRecordBase {
+	type: "reaction_noted";
+	throughRecordId: number;
+}
+
 export type ChatLogRecord =
 	| InboundChatRecord
 	| ControlChatRecord
@@ -247,7 +261,9 @@ export type ChatLogRecord =
 	| MessageDeleteChatRecord
 	| MessageEditChatRecord
 	| CallDiscardedChatRecord
-	| CallNotedChatRecord;
+	| CallNotedChatRecord
+	| ReactionChatRecord
+	| ReactionNotedChatRecord;
 
 export function hiddenWebMessageIds(records: readonly ChatLogRecord[]): Set<string> {
 	return new Set(
@@ -277,6 +293,11 @@ export function chatChannelKey(channel: ChatChannelRef): string {
 	const parts = [channel.service, channel.scope, channel.channelId];
 	if (channel.threadId) parts.push(channel.threadId);
 	return parts.map(sanitizeSegment).join("-");
+}
+
+/** a key chatChannelKey made for a web chat: the owner DM is one, wherever it was typed */
+export function isWebChannelKey(key: string): boolean {
+	return key.startsWith("web-");
 }
 
 export function chatLogPath(config: Config, channel: ChatChannelRef, now = new Date()): string {

@@ -19,14 +19,14 @@ const noMedia = { drain() {}, take: () => [] } as any;
 const emptyAgent = () => ({ state: { messages: [], tools: [] } }) as any;
 const context = (config: Config, overrides: Partial<ToolContext> = {}): ToolContext => ({
 	config,
-	sessionKey: "web",
+	sessionKey: "web-web-main",
 	mediaSink: noMedia,
 	referenceAttachments: () => [],
 	memory: stubMemoryService(),
 	mcp: hub(),
 	agent: emptyAgent,
 	paused: new Set(),
-	records: async () => undefined,
+	conversation: async () => undefined,
 	personaName: () => "june",
 	...overrides,
 });

@@ -53,6 +53,7 @@ export function MessageRows({
   onDelete,
   onEdit,
   onKeep,
+  onReact,
   keep,
   look,
 }: {
@@ -68,6 +69,7 @@ export function MessageRows({
   onDelete?: () => void;
   onEdit?: (text: string) => Promise<void>;
   onKeep?: () => void;
+  onReact?: (messageId: string, emoji: string) => void;
   keep?: KeepPicking;
 }) {
   // the actions (and the room their folded row keeps) belong to a reply that is still the last word:
@@ -130,6 +132,8 @@ export function MessageRows({
                 onDelete={latest ? onDelete : undefined}
                 onEdit={latest ? onEdit : undefined}
                 onKeep={latest ? onKeep : undefined}
+                // a reply still being written has nothing finished to react to yet
+                onReact={keep || (streaming && i === last) ? undefined : onReact}
                 pendingLatestAssistantAction={latest ? pendingLatestAssistantAction : undefined}
                 live={live}
               />
@@ -153,6 +157,7 @@ export function MessageList({
   onDelete,
   onEdit,
   onKeep,
+  onReact,
   keep,
   hasOlder = false,
   onLoadOlder,
@@ -169,6 +174,7 @@ export function MessageList({
   onEdit?: (text: string) => Promise<void>;
   /** starts picking out a stretch to keep */
   onKeep?: () => void;
+  onReact?: (messageId: string, emoji: string) => void;
   keep?: KeepPicking;
   /** more of the talk lies above what's loaded */
   hasOlder?: boolean;
@@ -285,6 +291,7 @@ export function MessageList({
           onDelete={onDelete}
           onEdit={onEdit}
           onKeep={onKeep}
+          onReact={onReact}
           keep={keep}
           look={look}
         />

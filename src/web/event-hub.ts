@@ -238,6 +238,15 @@ export function createWebEventHub(
 					ts: toUnixMs(record.ts),
 				});
 			}
+			if (record.type === "reaction") {
+				publish({
+					type: "message_reacted",
+					channelKey: runtime.channelKey,
+					messageId: record.messageId,
+					emoji: record.emoji,
+					ts: toUnixMs(record.ts),
+				});
+			}
 		});
 		const unsubscribeAgentEvents = runtime.subscribeAgentEvents((agentEvent) => {
 			publishStoredAgentEvent(runtime.channelKey, agentEvent.messageId, agentEvent.event, agentEvent.ts);

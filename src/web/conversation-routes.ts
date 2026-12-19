@@ -4,6 +4,7 @@ import type { FamiliarAgent } from "../agent/factory.js";
 import type { Config, WebAuthMode } from "../config/index.js";
 import { getContactNickname } from "../conversation/contact-note.js";
 import { messageId } from "../conversation/ids.js";
+import { ReactionRefused } from "../conversation/reactions.js";
 import { materializeInboundAttachments } from "../media/inbound-attachments.js";
 import type { AgentCore } from "../runtime/agent-core.js";
 import type { ConversationRuntime, InboundMessageInput } from "../runtime/conversation-runtime.js";
@@ -164,6 +165,21 @@ export function registerWebConversationRoutes(options: RegisterWebConversationRo
 			throw new HttpError(400, "text is required");
 		}
 		await actions.editLatestAssistant(runtime, body.text);
+		sendJson(response, 200, { ok: true, channelKey: runtime.channelKey });
+	});
+	// your reaction on one of its replies; an empty emoji takes it back
+	route("POST", "/api/web/react", async (request, response, url) => {
+		const body = await readJsonBody(request);
+		const runtime = await getRuntime(getChannelKeyFromRequest(url, body));
+		if (!isRecord(body) || typeof body.messageId !== "string" || typeof body.emoji !== "string") {
+			throw new HttpError(400, "messageId and emoji are required");
+		}
+		try {
+			await runtime.reactToAssistant(body.messageId, body.emoji);
+		} catch (error) {
+			if (error instanceof ReactionRefused) throw new HttpError(400, error.message);
+			throw error;
+		}
 		sendJson(response, 200, { ok: true, channelKey: runtime.channelKey });
 	});
 	route("POST", "/api/web/control", async (request, response, url) => {

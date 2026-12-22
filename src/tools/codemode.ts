@@ -20,6 +20,7 @@ import {
 	type DiscoveryCatalog,
 	discover,
 } from "@earendil-works/pi-codemode/discovery";
+import { toCodemodeIdentifier } from "@earendil-works/pi-codemode/names";
 import { Type } from "typebox";
 import { type NamespaceOf, toCodemodeDeclaration, toolCatalog } from "./tool-search.js";
 
@@ -137,6 +138,22 @@ export interface CodemodeToolOptions extends CodemodeDescriptionOptions {
 	direct?: ReadonlySet<string>;
 }
 
+export interface CodemodeAgentTool extends AgentTool<typeof codemodeSchema> {
+	/** whether scripts can call the tool of this name */
+	reaches(name: string): boolean;
+}
+
+/**
+ * what a call of a tool the turn doesn't have gets back, in pi's words: the script that reaches it, or
+ * undefined for the loop's "Tool X not found". a tool already held was loaded mid-turn and is there next turn.
+ */
+export function missingToolError(held: readonly AgentTool<any>[], name: string): string | undefined {
+	if (held.some((tool) => tool.name === name)) return undefined;
+	const codemode = held.find((tool): tool is CodemodeAgentTool => tool.name === CODEMODE_TOOL_NAME);
+	if (!codemode?.reaches(name)) return undefined;
+	return `Tool ${name} is not available as a direct tool call: call it from a ${CODEMODE_TOOL_NAME} script, as \`await tools.${toCodemodeIdentifier(name)}(args)\``;
+}
+
 /**
  * scripts reach every tool given; only what the script prints or returns lands in context.
  * nested calls skip the agent's tool events, so they don't show up as their own calls.
@@ -144,7 +161,7 @@ export interface CodemodeToolOptions extends CodemodeDescriptionOptions {
 export function createCodemodeTool(
 	callable: readonly AgentTool<any>[],
 	options: CodemodeToolOptions = {},
-): AgentTool<typeof codemodeSchema> {
+): CodemodeAgentTool {
 	const tools = callable.filter((tool) => tool.name !== CODEMODE_TOOL_NAME);
 	const listed = tools.filter((tool) => !options.direct?.has(tool.name));
 	return {
@@ -152,6 +169,7 @@ export function createCodemodeTool(
 		label: "Codemode",
 		description: createCodemodeDescription(listed, options),
 		parameters: codemodeSchema,
+		reaches: (name) => tools.some((tool) => tool.name === name),
 		async execute(toolCallId, input, signal) {
 			const startedAt = performance.now();
 			const { code, options: sourceOptions } = parseCodemodeSource(input.code);

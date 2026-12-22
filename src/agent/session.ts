@@ -4,6 +4,7 @@ import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { Config, ThinkingLevel } from "../config/index.js";
 import type { StoredAttachment } from "../conversation/chat-log.js";
 import { createGeneratedMediaSink } from "../media/generated-media.js";
+import { missingToolError } from "../tools/codemode.js";
 import { dropOrphanToolRemovals, pruneCondensedTools } from "../tools/mcp.js";
 import { createProviderStreamFn } from "./provider-stream.js";
 import { logUsage } from "./session-helpers.js";
@@ -60,6 +61,7 @@ export async function createAgentSession(setup: AgentSessionSetup): Promise<Fami
 		identity: { attribution: null },
 		// tool_search grows state.tools mid-run; the loop works from a snapshot, so refresh it each turn.
 		prepareNextTurnWithContext: (turn) => ({ context: { ...turn.context, tools: current().state.tools.slice() } }),
+		missingToolError: ({ name }) => missingToolError(current().state.tools, name),
 		streamFn: createProviderStreamFn(config, setup.modelRuntime, { sessionId, sessionKey }),
 		// the leading system message carries the prompt and tool declarations; keep it out of
 		// memory's reach, which counts it through otherContextTokens instead.

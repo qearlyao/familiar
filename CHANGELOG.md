@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Voice calls now hear you with ElevenLabs' Scribe v3 Live instead of Scribe v2 Realtime. It judges from your words whether you've finished, so a complete sentence is answered sooner, and a pause mid-thought gets 2 seconds instead of 1.2 before the agent takes its turn.
+
 ## 1.8.1 - 2026-12-19
 
 ### Added

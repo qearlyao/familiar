@@ -1,12 +1,11 @@
-import { createReadStream } from "node:fs";
-import { appendFile, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { createInterface } from "node:readline";
+import { lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
 
 import lockfile from "proper-lockfile";
 
 import type { Config } from "../config/index.js";
 import { isEnoent, readFileOrNull } from "../util/fs.js";
+import { appendJsonl, readJsonl } from "../util/jsonl.js";
 import type { AttachmentKind } from "../util/mime.js";
 import type { ControlCommand } from "./control-commands.js";
 
@@ -379,30 +378,19 @@ export function createChatLog(config: Config, channel: ChatChannelRef): ChatLog 
 			const records: ChatLogRecord[] = [];
 			// one file and one line at a time: the log only grows, so never hold it all as text
 			for (const file of jsonlFiles) {
-				const filePath = resolve(dir, file);
-				let index = 0;
-				for await (const line of createInterface({
-					input: createReadStream(filePath),
-					crlfDelay: Number.POSITIVE_INFINITY,
-				})) {
-					index += 1;
-					if (!line.trim()) continue;
-					const parsed = JSON.parse(line) as unknown;
-					if (!isChatLogRecord(parsed)) throw new Error(`Malformed chat log record: ${filePath}:${index}`);
+				for await (const record of readJsonl(resolve(dir, file), isChatLogRecord)) {
 					// logs written before these events went live-only still carry them
-					if (parsed.type === "agent_event" && isLiveOnlyAgentEvent(parsed.event)) continue;
-					records.push(parsed);
+					if (record.type === "agent_event" && isLiveOnlyAgentEvent(record.event)) continue;
+					records.push(record);
 				}
 			}
 			return records.sort((a, b) => a.recordId - b.recordId);
 		},
 		append(record: ChatLogRecord): Promise<void> {
-			// appendFile can split large writes, allowing concurrent calls to interleave and corrupt the JSONL stream.
-			const operation = appendTail.then(async () => {
-				const recordPath = chatLogPath(config, channel, new Date(record.ts));
-				await mkdir(dirname(recordPath), { recursive: true });
-				await appendFile(recordPath, `${JSON.stringify(record)}\n`, "utf8");
-			});
+			// one append can split into several writes, allowing concurrent calls to interleave and corrupt the JSONL stream.
+			const operation = appendTail.then(() =>
+				appendJsonl(chatLogPath(config, channel, new Date(record.ts)), record),
+			);
 			// Return the original promise so callers see failures, but keep later appends from inheriting the rejection.
 			appendTail = operation.catch(() => undefined);
 			return operation;

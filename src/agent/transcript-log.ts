@@ -1,23 +1,15 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { appendFile, mkdir, readdir } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { createInterface } from "node:readline";
+import { readdir } from "node:fs/promises";
+import { resolve } from "node:path";
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Config } from "../config/index.js";
 import { isEnoent } from "../util/fs.js";
+import { appendJsonl, readJsonl } from "../util/jsonl.js";
 
 function dailyLogPath(dataDir: string, streamName: "payloads" | "transcripts", now = new Date()): string {
 	const date = now.toISOString().slice(0, 10);
 	return resolve(dataDir, streamName, `${date}.jsonl`);
-}
-
-type JsonReplacer = (key: string, value: unknown) => unknown;
-
-async function appendJsonl(path: string, record: unknown, replacer?: JsonReplacer): Promise<void> {
-	await mkdir(dirname(path), { recursive: true });
-	await appendFile(path, `${JSON.stringify(record, replacer)}\n`, "utf8");
 }
 
 const BASE64_MIN_LENGTH = 1024;
@@ -110,6 +102,10 @@ function isStoredSupersedeRecord(value: unknown): value is StoredSupersedeRecord
 	);
 }
 
+function isStoredTranscriptRecord(value: unknown): value is StoredTranscriptRecord {
+	return isStoredMessageRecord(value) || isStoredResetRecord(value) || isStoredSupersedeRecord(value);
+}
+
 /** the session's messages since its last reset; `skip` drops messages as they are read, so
     history a summary already covers never piles up in memory */
 export async function loadStoredMessages(
@@ -131,26 +127,9 @@ export async function loadStoredMessages(
 	let records: StoredTranscriptRecord[] = [];
 	for (const file of jsonlFiles) {
 		const path = resolve(transcriptsDir, file);
-		let index = 0;
 		try {
-			for await (const line of createInterface({
-				input: createReadStream(path),
-				crlfDelay: Number.POSITIVE_INFINITY,
-			})) {
-				index += 1;
-				// other sessions share these files; skip their lines without parsing them
-				if (!line.includes(sessionId)) continue;
-				let parsed: unknown;
-				try {
-					parsed = JSON.parse(line);
-				} catch (error) {
-					console.error(`skipping unparsable transcript line: ${path}:${index}`, error);
-					continue;
-				}
-				if (!isStoredMessageRecord(parsed) && !isStoredResetRecord(parsed) && !isStoredSupersedeRecord(parsed)) {
-					console.error(`skipping malformed transcript line: ${path}:${index}`);
-					continue;
-				}
+			// other sessions share these files; skip their lines without parsing them
+			for await (const parsed of readJsonl(path, isStoredTranscriptRecord, (line) => line.includes(sessionId))) {
 				if (parsed.sessionId !== sessionId) continue;
 				if ("message" in parsed && skip(parsed.message)) continue;
 				// everything before a reset is dropped below anyway; don't hold it while reading on

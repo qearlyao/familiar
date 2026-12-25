@@ -1,8 +1,9 @@
-import { appendFile, mkdir, rename, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import type { CronDeliveryMode, CronJobConfig } from "../config/types.js";
-import { readFileOrNull } from "../util/fs.js";
+import { atomicWriteJson, readFileOrNull } from "../util/fs.js";
+import { isRecord } from "../util/guards.js";
+import { appendJsonl } from "../util/jsonl.js";
 import { formatLocalTimestamp, toDate } from "../util/time.js";
 
 export interface CronJobState {
@@ -196,25 +197,25 @@ export function schedulerLogPath(dataDir: string, now = new Date()): string {
 export async function loadSchedulerState(dataDir: string): Promise<SchedulerState> {
 	const raw = await readFileOrNull(schedulerStatePath(dataDir), "utf8");
 	if (raw === null) return { cron: {} };
-	const parsed = JSON.parse(raw) as Partial<SchedulerState>;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch (error) {
+		// a file lost to a crash costs a missed run at most: recurring jobs seed themselves again, and a
+		// once job is parked in the config as soon as it fires
+		console.error(`ignoring unreadable scheduler state: ${schedulerStatePath(dataDir)}`, error);
+	}
+	if (!isRecord(parsed)) return { cron: {} };
 	return {
-		heartbeat:
-			parsed.heartbeat && typeof parsed.heartbeat === "object" && !Array.isArray(parsed.heartbeat)
-				? parsed.heartbeat
-				: undefined,
-		cron: parsed.cron && typeof parsed.cron === "object" && !Array.isArray(parsed.cron) ? parsed.cron : {},
+		heartbeat: isRecord(parsed.heartbeat) ? parsed.heartbeat : undefined,
+		cron: isRecord(parsed.cron) ? (parsed.cron as SchedulerState["cron"]) : {},
 	};
 }
 
 export async function saveSchedulerState(dataDir: string, state: SchedulerState): Promise<void> {
 	const path = schedulerStatePath(dataDir);
 	const prior = stateWriteQueues.get(path) ?? Promise.resolve();
-	const write = prior.then(async () => {
-		await mkdir(dirname(path), { recursive: true });
-		const tempPath = `${path}.${process.pid}.${Date.now()}.tmp`;
-		await writeFile(tempPath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
-		await rename(tempPath, path);
-	});
+	const write = prior.then(() => atomicWriteJson(path, state));
 	const queued: Promise<void> = write.catch(() => undefined);
 	stateWriteQueues.set(path, queued);
 	void queued.finally(() => {
@@ -225,9 +226,7 @@ export async function saveSchedulerState(dataDir: string, state: SchedulerState)
 
 export async function appendSchedulerLog(dataDir: string, event: SchedulerLogEvent): Promise<void> {
 	const record = { ...event, ts: event.ts ?? new Date().toISOString() };
-	const path = schedulerLogPath(dataDir);
-	await mkdir(dirname(path), { recursive: true });
-	await appendFile(path, `${JSON.stringify(record)}\n`, "utf8");
+	await appendJsonl(schedulerLogPath(dataDir), record);
 }
 
 export function isHeartbeatDue(options: {

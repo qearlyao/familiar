@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, stat, utimes, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { appendFile, mkdir, readFile, stat, utimes, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
 
 import { type ChatLogRecord, createChatLog } from "../src/conversation/chat-log.js";
@@ -83,4 +83,35 @@ describe("chat log", () => {
 			records.map((record) => record.recordId),
 		);
 	});
+
+	for (const [damage, tail] of [
+		["null bytes", "\0".repeat(512)],
+		["a record cut short", '{"type":"error","recordId":2,"ts":"2026-07-17T00'],
+	] as const) {
+		it(`reads past ${damage} at the tail and keeps what is written next`, async (t) => {
+			const dataDir = await createTempDataDir(t);
+			const config = await configWithDataDir(t, dataDir);
+			const log = createChatLog(config, { service: "web", scope: "web", channelId: "owner" });
+			const record = (recordId: number): ChatLogRecord => ({
+				type: "error",
+				recordId,
+				ts: "2026-07-17T00:00:00.000Z",
+				service: "web",
+				scope: "web",
+				channelId: "owner",
+				message: "kept",
+			});
+			const logged = t.mock.method(console, "error", () => {});
+			const ids = async () => (await log.read()).map((stored) => stored.recordId);
+
+			await log.append(record(1));
+			await appendFile(resolve(log.dir, "2026-07-17.jsonl"), tail);
+			assert.deepEqual(await ids(), [1]);
+			assert.match(String(logged.mock.calls[0]?.arguments[0]), /2026-07-17\.jsonl:2$/);
+
+			await log.append(record(2));
+			await log.append(record(3));
+			assert.deepEqual(await ids(), [1, 2, 3]);
+		});
+	}
 });

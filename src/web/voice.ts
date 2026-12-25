@@ -14,8 +14,11 @@ export const WEB_VOICE_PATH = "/api/web/voice";
 const ELEVENLABS_STT_URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime";
 const ELEVENLABS_STT_TOKEN_URL = "https://api.elevenlabs.io/v1/single-use-token/realtime_scribe";
 const ELEVENLABS_TTD_URL = "wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input";
-const STT_MODEL_ID = "scribe_v2_realtime";
-const STT_VAD_SILENCE_THRESHOLD_SECS = 1.2;
+const STT_MODEL_ID = "scribe_v3_live";
+// Turn prediction commits as soon as the words sound finished. Short of that, a turn that is
+// probably over ends after the first pause, and one left hanging mid-thought after the longer one.
+const STT_LIKELY_END_SILENCE_MS = 1200;
+const STT_MAX_SILENCE_SECS = 2;
 // Realtime playback decodes raw PCM in the browser; config.tts.output_format stays for file attachments.
 const TTS_OUTPUT_FORMAT = "pcm_24000";
 
@@ -43,8 +46,9 @@ export function buildElevenLabsRealtimeSttUrl(token: string, languageCode?: stri
 	const url = new URL(ELEVENLABS_STT_URL);
 	url.searchParams.set("model_id", STT_MODEL_ID);
 	url.searchParams.set("audio_format", "pcm_16000");
-	url.searchParams.set("commit_strategy", "vad");
-	url.searchParams.set("vad_silence_threshold_secs", String(STT_VAD_SILENCE_THRESHOLD_SECS));
+	url.searchParams.set("commit_strategy", "turn_prediction");
+	url.searchParams.set("end_of_turn_silence_ms", String(STT_LIKELY_END_SILENCE_MS));
+	url.searchParams.set("vad_silence_threshold_secs", String(STT_MAX_SILENCE_SECS));
 	url.searchParams.set("token", token);
 	const normalizedLanguageCode = normalizeElevenLabsLanguageCode(languageCode);
 	if (normalizedLanguageCode) url.searchParams.set("language_code", normalizedLanguageCode);

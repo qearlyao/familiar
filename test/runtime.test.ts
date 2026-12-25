@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rmdir } from "node:fs/promises";
 import { describe, it } from "node:test";
-import { dirname } from "node:path";
 
 import { chatLogPath, createChatLog } from "../src/conversation/chat-log.js";
 import { ConversationRuntime } from "../src/runtime/conversation-runtime.js";
@@ -13,8 +12,7 @@ describe("ConversationRuntime", () => {
 		const config = await configWithDataDir(t, dataDir);
 		const channel = { service: "web", scope: "web", channelId: "owner" } as const;
 		const chatPath = chatLogPath(config, channel);
-		await mkdir(dirname(chatPath), { recursive: true });
-		await writeFile(chatPath, "{invalid json\n", "utf8");
+		await mkdir(chatPath, { recursive: true });
 
 		await assert.rejects(
 			ConversationRuntime.connect({
@@ -24,7 +22,7 @@ describe("ConversationRuntime", () => {
 			}),
 		);
 
-		await writeFile(chatPath, "", "utf8");
+		await rmdir(chatPath);
 		const runtime = await ConversationRuntime.connect({
 			channelKey: "web-web-owner",
 			log: createChatLog(config, channel),

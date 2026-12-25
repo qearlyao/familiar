@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Start again after a power cut or crash that damages the end of a chat log. Familiar used to exit on the unreadable line at every start; it now logs and skips it, and writes the next record on a line of its own. An unreadable `scheduler/cron-state.json` no longer stops startup either: the scheduler starts from empty state, and the file is now flushed to disk before it replaces the old one.
+
 ## 1.8.1 - 2026-12-19
 
 ### Added

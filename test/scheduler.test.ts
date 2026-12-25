@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { describe, it } from "node:test";
 
 import type { CronJobConfig } from "../src/config/types.js";
@@ -8,8 +10,12 @@ import {
 	dueCronSlot,
 	formatIdleDuration,
 	isHeartbeatDue,
+	loadSchedulerState,
+	saveSchedulerState,
+	schedulerStatePath,
 	seedCronState,
 } from "../src/runtime/scheduler.js";
+import { createTempDataDir } from "./helpers.js";
 
 describe("scheduler helpers", () => {
 	it("formats idle durations for heartbeat text", () => {
@@ -343,5 +349,20 @@ describe("scheduler helpers", () => {
 			),
 			"monthly:2026-04-30T20:00",
 		);
+	});
+
+	it("starts from empty state when the state file is unreadable", async (t) => {
+		const dataDir = await createTempDataDir(t);
+		const path = schedulerStatePath(dataDir);
+		t.mock.method(console, "error", () => {});
+		await mkdir(dirname(path), { recursive: true });
+		for (const content of ["", "\0".repeat(200), "null"]) {
+			await writeFile(path, content);
+			assert.deepEqual(await loadSchedulerState(dataDir), { cron: {} });
+		}
+
+		const state = { cron: { daily: { lastFiredSlot: "daily:2026-05-12T09:30" } } };
+		await saveSchedulerState(dataDir, state);
+		assert.deepEqual((await loadSchedulerState(dataDir)).cron, state.cron);
 	});
 });

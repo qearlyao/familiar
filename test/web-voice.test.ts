@@ -22,10 +22,11 @@ describe("web voice protocol", () => {
 		});
 
 		const stt = new URL(buildElevenLabsRealtimeSttUrl("secret", "zho"));
-		assert.equal(stt.searchParams.get("model_id"), "scribe_v2_realtime");
+		assert.equal(stt.searchParams.get("model_id"), "scribe_v3_live");
 		assert.equal(stt.searchParams.get("audio_format"), "pcm_16000");
-		assert.equal(stt.searchParams.get("commit_strategy"), "vad");
-		assert.equal(stt.searchParams.get("vad_silence_threshold_secs"), "1.2");
+		assert.equal(stt.searchParams.get("commit_strategy"), "turn_prediction");
+		assert.equal(stt.searchParams.get("end_of_turn_silence_ms"), "1200");
+		assert.equal(stt.searchParams.get("vad_silence_threshold_secs"), "2");
 		assert.equal(stt.searchParams.get("language_code"), "zho");
 		assert.equal(stt.searchParams.get("token"), "secret");
 		assert.equal(normalizeElevenLabsLanguageCode("en-US"), undefined);

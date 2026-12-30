@@ -198,6 +198,13 @@ export const IconClock = glyph(
     <path d="M12 7v5l3 2" />
   </>,
 );
+/** someone outside rang */
+export const IconBell = glyph(
+  <>
+    <path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+    <path d="M10.5 21h3" />
+  </>,
+);
 export const IconCheck = glyph(<path d="M5 12l5 5L20 7" />);
 export const IconDownload = glyph(
   <>

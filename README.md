@@ -474,6 +474,59 @@ Jobs deliver prompts into the default conversation. `delivery_mode = "queue"`
 starts a scheduled turn when due; `delivery_mode = "follow_up"` appends to
 active work and falls back to a scheduled turn when idle.
 
+## Doorbell
+
+Anything you give a key to can wake the agent in its main chat:
+
+```toml
+[wake.sources.doorcam]
+key_env = "WAKE_DOORCAM_KEY"
+trust = "external"          # external | trusted
+min_interval_seconds = 30
+```
+
+```sh
+curl http://127.0.0.1:8787/api/wake \
+  -H "Authorization: Bearer $WAKE_DOORCAM_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"id": "msg_123", "text": "someone is at the door"}'
+```
+
+Put a random key of 16 characters or more in the workspace `.env`
+(`openssl rand -hex 32` makes one), a different one for each source: the key
+decides which source is ringing. It opens `/api/wake` and nothing else, and it is
+needed in every `auth_mode`.
+
+- An `id` that was already taken in is ignored, so a sender can safely retry.
+- Messages that arrive close together, or within `min_interval_seconds` of the
+  last wake, reach the agent as one turn.
+- A wake waits for the turn in progress and for messages you have already sent.
+- `external` text is introduced to the agent as outside talk, not orders. That is
+  guidance to the model, not a sandbox: it still has its tools. `trusted` text
+  arrives without the caution, for your own scripts.
+
+The answer is `202` when the message is queued (it survives a restart), `200` for
+a repeat, and `429` when too much is already waiting. Remove the source from
+`config.toml` to take its key away; no restart needed.
+
+### Writing a Listener
+
+Familiar has no connectors of its own for this: a listener is any small program
+that watches a platform and rings when something happens there. It lives outside
+Familiar, so swapping platforms means swapping the program and its source block.
+You can ask the agent to write one. A good listener:
+
+- sends the platform's own message id as `id`, and at most 16,000 characters of
+  `text` that says who wrote, where, and how to answer.
+- moves on in the platform's feed only after a `200` or `202`. After a `429`, a
+  `5xx`, or no answer it waits and sends the same `id` again; a `400` or `413`
+  will never be accepted, so it skips that message.
+- leaves out the agent's own messages, or it will wake itself in a loop.
+
+The doorbell only brings messages in. To answer, the agent needs a way out, such
+as the platform's MCP server. Each wake is a model turn, so filter what isn't
+worth one.
+
 ## Discord Dispatch
 
 `discord.dm_mode` controls DMs: `steer` injects owner messages into active work,

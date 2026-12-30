@@ -14,7 +14,7 @@ import { createCronTool } from "../src/tools/cron.js";
 import type { CronJobConfig } from "../src/config/types.js";
 import { dueCronSlot, loadSchedulerState, saveSchedulerState } from "../src/runtime/scheduler.js";
 import { createSchedulerRunner, type SchedulerRunnerDeps } from "../src/runtime/scheduler-runner.js";
-import { CRON_SKIPPED } from "../src/runtime/turn.js";
+import { TURN_SKIPPED } from "../src/runtime/turn.js";
 import { configWithDataDir, createTempDataDir, FakeResponse, jsonRequest } from "./helpers.js";
 
 /** the request shape: create carries the name inside job; update names its target beside job */
@@ -248,7 +248,7 @@ describe("cron management", () => {
         promptScheduledMessage: async (_runtime: unknown, buildMessage: () => Promise<unknown>) => {
           await buildMessage();
           finish();
-          return CRON_SKIPPED;
+          return TURN_SKIPPED;
         },
       },
     } as unknown as SchedulerRunnerDeps);
@@ -274,7 +274,7 @@ describe("cron management", () => {
         activeOwner: undefined,
         promptScheduledMessage: async () => {
           prompted = true;
-          return CRON_SKIPPED;
+          return TURN_SKIPPED;
         },
       },
     } as unknown as SchedulerRunnerDeps);
@@ -314,7 +314,7 @@ describe("cron management", () => {
           await manageCron(config, { action: "delete", name: "soon" });
           queuedResult = await buildMessage();
           finish();
-          return CRON_SKIPPED;
+          return TURN_SKIPPED;
         },
       },
     } as unknown as SchedulerRunnerDeps;
@@ -325,7 +325,7 @@ describe("cron management", () => {
     const runAt = new Date(Date.now() + 100).toISOString();
     await manageCron(config, req("create", { name: "soon", frequency: "once", prompt: "Soon", runAt }));
     await finished;
-    assert.equal(queuedResult, CRON_SKIPPED);
+    assert.equal(queuedResult, TURN_SKIPPED);
     runner.stop();
     // Let the final scheduler log finish before the test removes its workspace.
     await new Promise((resolve) => setTimeout(resolve, 20));

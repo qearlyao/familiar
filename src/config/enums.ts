@@ -15,6 +15,7 @@ import type {
 	ToolReach,
 	TtsProvider,
 	VoiceKeep,
+	WakeTrust,
 	WebAuthMode,
 } from "./types.js";
 
@@ -96,3 +97,4 @@ export const BUILTIN_TOOLS = [
 	"memory_open",
 	"codemode",
 ] as const;
+export const WAKE_TRUSTS = ["external", "trusted"] as const satisfies readonly WakeTrust[];

@@ -1,12 +1,12 @@
-import type { AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 
-import type { FamiliarAgent, FamiliarAgentReply, FamiliarPromptOptions } from "../agent/factory.js";
+import type { FamiliarAgent } from "../agent/factory.js";
 import { manageCron } from "../config/cron.js";
 import type { Config } from "../config/index.js";
 import type { CronJobConfig } from "../config/types.js";
 import { userTextMessage } from "../models/messages.js";
-import { thinkingDurationMs } from "./agent-events.js";
 import type { ConversationRuntime } from "./conversation-runtime.js";
+import { runScheduledTurn, type ScheduledTurnDeps } from "./scheduled-turn.js";
 import {
 	appendSchedulerLog,
 	buildCronInjectionText,
@@ -19,32 +19,12 @@ import {
 	saveSchedulerState,
 	seedCronState,
 } from "./scheduler.js";
-import { CRON_SKIPPED, HEARTBEAT_SKIPPED, heartbeatStillDue, runAgentTurn } from "./turn.js";
+import { heartbeatStillDue, TURN_SKIPPED } from "./turn.js";
 
-type SchedulerAgentWork = {
-	promptScheduledMessage(
-		runtime: ConversationRuntime,
-		buildMessage: () =>
-			| AgentMessage
-			| typeof HEARTBEAT_SKIPPED
-			| typeof CRON_SKIPPED
-			| Promise<AgentMessage | typeof HEARTBEAT_SKIPPED | typeof CRON_SKIPPED>,
-		onEvent?: (event: AgentEvent) => void | Promise<void>,
-		options?: FamiliarPromptOptions,
-	): Promise<FamiliarAgentReply | typeof HEARTBEAT_SKIPPED | typeof CRON_SKIPPED>;
-	readonly activeOwner: string | undefined;
-};
-
-export interface SchedulerDeliverySink {
-	deliver(options: { reply: FamiliarAgentReply; parsedReply: { text: string; silent: boolean } }): Promise<string[]>;
-}
-
-export interface SchedulerRunnerDeps {
+export interface SchedulerRunnerDeps extends ScheduledTurnDeps {
 	config: Config;
-	agentWork: SchedulerAgentWork;
 	familiarAgent: FamiliarAgent;
 	resolveDefaultSession: () => Promise<{ runtime: ConversationRuntime }>;
-	delivery: SchedulerDeliverySink;
 }
 
 export interface SchedulerRunner {
@@ -54,7 +34,7 @@ export interface SchedulerRunner {
 }
 
 export function createSchedulerRunner(deps: SchedulerRunnerDeps): SchedulerRunner {
-	const { config, agentWork, familiarAgent, resolveDefaultSession, delivery } = deps;
+	const { config, agentWork, familiarAgent, resolveDefaultSession } = deps;
 	let heartbeatTimer: NodeJS.Timeout | undefined;
 	let cronTimer: NodeJS.Timeout | undefined;
 	let heartbeatQueued = false;
@@ -63,18 +43,6 @@ export function createSchedulerRunner(deps: SchedulerRunnerDeps): SchedulerRunne
 
 	const saveScheduler = async (): Promise<void> => {
 		await saveSchedulerState(config.workspace.dataDir, schedulerState);
-	};
-
-	const deliverToPlatform = async (
-		reply: FamiliarAgentReply,
-		parsedReply: { text: string; silent: boolean },
-		modelError: string | undefined,
-	): Promise<string[]> => {
-		if (modelError) {
-			console.warn("Scheduler model error withheld from chat platform; visible in WebUI", modelError);
-			return [];
-		}
-		return delivery.deliver({ reply, parsedReply });
 	};
 
 	const initializeHeartbeatState = async (runtime: ConversationRuntime): Promise<void> => {
@@ -106,50 +74,25 @@ export function createSchedulerRunner(deps: SchedulerRunnerDeps): SchedulerRunne
 				return;
 			}
 
-			const turn = await runAgentTurn("heartbeat", heartbeatRuntime, (onEvent) =>
-				agentWork.promptScheduledMessage(
-					heartbeatRuntime,
-					async () => {
-						const queuedNow = Date.now();
-						const latestUserInteractionAt = heartbeatRuntime.getLastUserInteractionAt();
-						if (heartbeatRuntime.hasLiveWork()) return HEARTBEAT_SKIPPED;
-						if (
-							!heartbeatStillDue(
-								config,
-								queuedNow,
-								latestUserInteractionAt,
-								schedulerState.heartbeat?.lastFiredAt,
-							)
-						) {
-							return HEARTBEAT_SKIPPED;
-						}
-						schedulerState.heartbeat = { lastFiredAt: new Date(queuedNow).toISOString() };
-						await saveScheduler();
-						const text = buildHeartbeatInjectionText({ now: queuedNow, idleSince: latestUserInteractionAt });
-						await heartbeatRuntime.noteRuntimeEvent(
-							"heartbeat",
-							`heartbeat stirred after ${formatIdleDuration(queuedNow - latestUserInteractionAt)}`,
-						);
-						// a scheduled turn opens with nothing behind it, and a system note needs a user turn
-						// to sit behind, so harness text reaches the agent as user text
-						return userTextMessage(text, queuedNow);
-					},
-					onEvent,
-					{ skipAmbient: true },
-				),
-			);
-			if (!turn) return;
-			const { reply, parsedReply, modelError, summary, assistantMessageId } = turn;
-			const messageIds = await deliverToPlatform(reply, parsedReply, modelError);
-			await heartbeatRuntime.noteOutbound({
-				text: parsedReply.text,
-				messageIds,
-				webMessageId: assistantMessageId,
-				attachments: reply.attachments,
-				thinking: summary.thinking,
-				thinkingMs: thinkingDurationMs(summary),
-				silent: parsedReply.silent,
-				jobId: "heartbeat",
+			await runScheduledTurn(deps, "heartbeat", heartbeatRuntime, async () => {
+				const queuedNow = Date.now();
+				const latestUserInteractionAt = heartbeatRuntime.getLastUserInteractionAt();
+				if (
+					heartbeatRuntime.hasLiveWork() ||
+					!heartbeatStillDue(config, queuedNow, latestUserInteractionAt, schedulerState.heartbeat?.lastFiredAt)
+				) {
+					return TURN_SKIPPED;
+				}
+				schedulerState.heartbeat = { lastFiredAt: new Date(queuedNow).toISOString() };
+				await saveScheduler();
+				const text = buildHeartbeatInjectionText({ now: queuedNow, idleSince: latestUserInteractionAt });
+				await heartbeatRuntime.noteRuntimeEvent(
+					"heartbeat",
+					`heartbeat stirred after ${formatIdleDuration(queuedNow - latestUserInteractionAt)}`,
+				);
+				// a scheduled turn opens with nothing behind it, and a system note needs a user turn
+				// to sit behind, so harness text reaches the agent as user text
+				return userTextMessage(text, queuedNow);
 			});
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
@@ -203,40 +146,17 @@ export function createSchedulerRunner(deps: SchedulerRunnerDeps): SchedulerRunne
 			return;
 		}
 
-		const jobKey = `cron:${job.name}`;
-		const turn = await runAgentTurn(jobKey, runtime, (onEvent) =>
-			agentWork.promptScheduledMessage(
-				runtime,
-				async () => {
-					// identity, not name: manageCron swaps the object on every edit, so a job that was
-					// changed, disabled, or deleted while this was queued is no longer in the list
-					if (
-						!config.cron.jobs.includes(job) ||
-						dueCronSlot(job, schedulerState.cron[job.name], Date.now()) !== slot
-					)
-						return CRON_SKIPPED;
-					return begin();
-				},
-				onEvent,
-				{ skipAmbient: true },
-			),
-		);
-		if (!turn) {
+		const fired = await runScheduledTurn(deps, `cron:${job.name}`, runtime, async () => {
+			// identity, not name: manageCron swaps the object on every edit, so a job that was
+			// changed, disabled, or deleted while this was queued is no longer in the list
+			if (!config.cron.jobs.includes(job) || dueCronSlot(job, schedulerState.cron[job.name], Date.now()) !== slot)
+				return TURN_SKIPPED;
+			return begin();
+		});
+		if (!fired) {
 			await log("cron_skipped", "job changed, disabled, removed, or slot already started before prompt");
 			return;
 		}
-		const { reply, parsedReply, modelError, summary, assistantMessageId } = turn;
-		const messageIds = await deliverToPlatform(reply, parsedReply, modelError);
-		await runtime.noteOutbound({
-			text: parsedReply.text,
-			messageIds,
-			webMessageId: assistantMessageId,
-			attachments: reply.attachments,
-			thinking: summary.thinking,
-			thinkingMs: thinkingDurationMs(summary),
-			silent: parsedReply.silent,
-			jobId: jobKey,
-		});
 		await log("cron_completed");
 	};
 

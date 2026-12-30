@@ -22,6 +22,13 @@ export interface CronJobConfig {
 	weekday?: number;
 	day?: number;
 }
+/** external: other people's or agents' words, marked as such; trusted: the owner's own automation, taken at its word */
+export type WakeTrust = "external" | "trusted";
+export interface WakeSourceConfig {
+	key: string;
+	trust: WakeTrust;
+	minIntervalMs: number;
+}
 export type WebAuthMode = "tailscale-only" | "bearer" | "public-2fa";
 /** what a finished voice call leaves in the chat, or "ask" to decide each time */
 export type VoiceKeep = "ask" | "transcript" | "summary" | "discard";
@@ -128,6 +135,10 @@ export interface Config {
 	cron: {
 		pollMs: number;
 		jobs: CronJobConfig[];
+	};
+	wake: {
+		/** who may ring POST /api/wake, by name */
+		sources: Record<string, WakeSourceConfig>;
 	};
 	models: {
 		allow: string[];

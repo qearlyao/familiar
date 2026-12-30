@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 
-import type { StoredVoiceCall } from "../conversation/chat-log.js";
+import type { StoredVoiceCall, TurnOpener } from "../conversation/chat-log.js";
 
 export const WEB_USER_NAME = "you";
 export const EVENT_REPLAY_LIMIT = 1000;
@@ -79,14 +79,14 @@ export type WebMessage = {
 	silent?: boolean;
 	/** a voice call's mark in the chat */
 	call?: StoredVoiceCall;
-	/** how a system row is drawn: his heartbeat or cron pill, a page break, or a rust error block */
+	/** how a system row is drawn: his heartbeat, cron or wake pill, a page break, or a rust error block */
 	notice?: WebNotice;
 	/** the emoji the other side put on it: the agent's on yours, yours on its */
 	reaction?: string;
 	ts: number;
 };
 
-export type WebNotice = "heartbeat" | "cron" | "reset" | "error";
+export type WebNotice = TurnOpener | "reset" | "error";
 
 export type WebStreamEvent =
 	| {

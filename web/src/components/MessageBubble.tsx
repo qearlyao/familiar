@@ -11,7 +11,7 @@ import { ErrorNotice } from "./steps/ErrorNotice";
 import { withoutSilentMarker } from "@/lib/silentMarker";
 import { copyToClipboard } from "@/lib/clipboard";
 import { TextsMode } from "@/lib/messageLook";
-import { IconAgain, IconCheck, IconChevronDown, IconChevronUp, IconClock, IconCopy, IconEdit, IconFern, IconKeep, IconMic, IconX } from "./organicIcons";
+import { IconAgain, IconBell, IconCheck, IconChevronDown, IconChevronUp, IconClock, IconCopy, IconEdit, IconFern, IconKeep, IconMic, IconX } from "./organicIcons";
 
 type ImageAttachment = Attachment & { url: string };
 
@@ -176,12 +176,15 @@ function SystemRow({ message, text, live }: { message: Message; text: string; li
   switch (message.notice) {
     case "heartbeat":
     case "cron":
+    case "wake": {
+      const Icon = { heartbeat: IconFern, cron: IconClock, wake: IconBell }[message.notice];
       return (
         <div className={live ? "chat-notice-pill is-live" : "chat-notice-pill"}>
-          {message.notice === "cron" ? <IconClock size={12} /> : <IconFern size={12} />}
-          {message.notice === "cron" ? `cron · ${text}` : "heartbeat"}
+          <Icon size={12} />
+          {message.notice === "heartbeat" ? "heartbeat" : `${message.notice} · ${text}`}
         </div>
       );
+    }
     case "reset":
       return <div className="chat-page-break">a fresh page</div>;
     case "error":
@@ -209,7 +212,7 @@ export const MessageBubble = memo(function MessageBubble({
   /** your reaction on any finished reply, not only the latest; an empty emoji takes it back */
   onReact?: (messageId: string, emoji: string) => void;
   pendingLatestAssistantAction?: "retry" | "delete" | "edit";
-  /** a heartbeat or cron pill still breathes while he's waking */
+  /** a heartbeat, cron or wake pill still breathes while he's waking */
   live?: boolean;
 }) {
   const [editing, setEditing] = useState(false);

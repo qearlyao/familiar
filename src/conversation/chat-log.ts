@@ -189,9 +189,17 @@ export interface CheckpointChatRecord extends ChatRecordBase {
 	messageId?: string;
 }
 
+/** what can open a turn nobody typed; the web chat draws each as a pill */
+export const TURN_OPENERS = ["heartbeat", "cron", "wake"] as const;
+export type TurnOpener = (typeof TURN_OPENERS)[number];
+
+export function isTurnOpener(event: RuntimeChatRecord["event"]): event is TurnOpener {
+	return (TURN_OPENERS as readonly string[]).includes(event);
+}
+
 export interface RuntimeChatRecord extends ChatRecordBase {
 	type: "runtime";
-	event: "armed" | "reset" | "stopped" | "heartbeat" | "heartbeat_failed" | "cron";
+	event: "armed" | "reset" | "stopped" | "heartbeat_failed" | TurnOpener;
 	detail?: string;
 }
 

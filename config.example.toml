@@ -86,6 +86,13 @@ poll_seconds = 60
 # time = "09:00"
 # prompt = "Review today's priorities and remind me what matters."
 
+# The doorbell: anything holding a key can POST {"id", "text"} to /api/wake, and
+# the text starts a turn in the main chat. Remove a source and its key stops working.
+# [wake.sources.doorcam]
+# key_env = "WAKE_DOORCAM_KEY"   # .env variable with this source's own key (16+ characters)
+# trust = "external"             # external: marked as outside talk, not orders | trusted: your own automation
+# min_interval_seconds = 30      # at most one wake this often; messages in between arrive together
+
 [models]
 allow = [
 	"anthropic/claude-fable-5",

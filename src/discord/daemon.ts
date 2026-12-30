@@ -14,7 +14,7 @@ import { thinkingDurationMs } from "../runtime/agent-events.js";
 import type { Channel, ChannelContext } from "../runtime/channel.js";
 import { applyControlCommand, getChannelTriggerSetting } from "../runtime/control-actions.js";
 import type { ConversationRuntime } from "../runtime/conversation-runtime.js";
-import type { SchedulerDeliverySink } from "../runtime/scheduler-runner.js";
+import type { SchedulerDeliverySink } from "../runtime/scheduled-turn.js";
 import { isCanceledJob, runAgentTurn } from "../runtime/turn.js";
 import {
 	buildChannelRef,

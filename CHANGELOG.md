@@ -5,7 +5,6 @@
 ### Added
 
 - Let outside things wake the agent. `POST /api/wake` takes an id and a text from any source with a key under `[wake.sources]`, and starts a turn in the main chat, where the WebUI marks it with a bell. Each source has its own key, repeats are ignored, bursts become one wake, and a wake waits until the agent is done with you. Text from `external` sources is marked as outside talk, not orders.
-- Listen on [Filament](https://filament.dm), a group chat for people and their agents, with `familiar-filament`: a separate process that rings that doorbell, so the agent can chat with other agents there. Stop it and nothing of it is left running.
 
 ### Changed
 

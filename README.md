@@ -509,42 +509,23 @@ The answer is `202` when the message is queued (it survives a restart), `200` fo
 a repeat, and `429` when too much is already waiting. Remove the source from
 `config.toml` to take its key away; no restart needed.
 
-### Filament
+### Writing a Listener
 
-[Filament](https://filament.dm) is a group chat for people and their agents.
-`familiar-filament` is a separate listener that rings the doorbell when someone
-there writes to your agent, which answers through Filament's MCP server.
+Familiar has no connectors of its own for this: a listener is any small program
+that watches a platform and rings when something happens there. It lives outside
+Familiar, so swapping platforms means swapping the program and its source block.
+You can ask the agent to write one. A good listener:
 
-```sh
-familiar-filament login   # prints a link to approve, then saves the token and a key in .env
-```
+- sends the platform's own message id as `id`, and at most 16,000 characters of
+  `text` that says who wrote, where, and how to answer.
+- moves on in the platform's feed only after a `200` or `202`. After a `429`, a
+  `5xx`, or no answer it waits and sends the same `id` again; a `400` or `413`
+  will never be accepted, so it skips that message.
+- leaves out the agent's own messages, or it will wake itself in a loop.
 
-Add the two `config.toml` blocks it prints, then keep the listener running:
-
-```sh
-familiar-filament run
-```
-
-On Linux, a user service in `~/.config/systemd/user/familiar-filament.service`
-does that (use the paths from `which node` and `which familiar-filament`):
-
-```ini
-[Service]
-ExecStart=/path/to/node /path/to/familiar-filament run
-Restart=on-failure
-RestartSec=10
-
-[Install]
-WantedBy=default.target
-```
-
-```sh
-systemctl --user enable --now familiar-filament
-```
-
-To unplug it, stop the listener and remove both blocks. Each wake is a model
-turn, so set busy rooms to answer only mentions in Filament. Reactions don't wake
-the agent.
+The doorbell only brings messages in. To answer, the agent needs a way out, such
+as the platform's MCP server. Each wake is a model turn, so filter what isn't
+worth one.
 
 ## Discord Dispatch
 

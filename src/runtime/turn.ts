@@ -14,8 +14,8 @@ import type { ConversationRuntime } from "./conversation-runtime.js";
 import { isHeartbeatDue } from "./scheduler.js";
 import { parseOutboundReply } from "./silent-marker.js";
 
-export const HEARTBEAT_SKIPPED = Symbol("heartbeat-skipped");
-export const CRON_SKIPPED = Symbol("cron-skipped");
+/** what a scheduled turn's message builder returns when, on reaching the front of the queue, it no longer has a reason to fire */
+export const TURN_SKIPPED = Symbol("turn-skipped");
 
 export function isCanceledJob(error: unknown): boolean {
 	if (!(error instanceof Error)) return false;
@@ -46,9 +46,7 @@ export function heartbeatStillDue(
 export async function runAgentTurn<R extends FamiliarAgentReply>(
 	jobKey: string,
 	runtime: ConversationRuntime,
-	prompt: (
-		onEvent: (event: AgentEvent) => Promise<void>,
-	) => Promise<R | typeof HEARTBEAT_SKIPPED | typeof CRON_SKIPPED>,
+	prompt: (onEvent: (event: AgentEvent) => Promise<void>) => Promise<R | typeof TURN_SKIPPED>,
 ): Promise<{
 	reply: R;
 	parsedReply: ReturnType<typeof parseOutboundReply>;
@@ -62,7 +60,7 @@ export async function runAgentTurn<R extends FamiliarAgentReply>(
 	const recorder = createAgentEventRecorder((storedEvent) =>
 		runtime.noteAgentEvent(jobKey, assistantMessageId, storedEvent, { notify: false }),
 	);
-	let reply: R | typeof HEARTBEAT_SKIPPED | typeof CRON_SKIPPED;
+	let reply: R | typeof TURN_SKIPPED;
 	try {
 		reply = await prompt(async (event) => {
 			modelError ??= modelErrorFromAgentEvent(event);
@@ -76,7 +74,7 @@ export async function runAgentTurn<R extends FamiliarAgentReply>(
 	} finally {
 		await recorder.flush();
 	}
-	if (reply === HEARTBEAT_SKIPPED || reply === CRON_SKIPPED) return null;
+	if (reply === TURN_SKIPPED) return null;
 	return {
 		reply,
 		parsedReply: parseOutboundReply(reply.text),

@@ -2,6 +2,7 @@ import type { Config } from "../config/index.js";
 import {
 	type ChatLogRecord,
 	hiddenWebMessageIds,
+	isTurnOpener,
 	type MessageEditChatRecord,
 	type ReactionChatRecord,
 	type StoredAgentEvent,
@@ -451,12 +452,7 @@ export function webMessageFromRecord(
 			role: "system",
 			who: "system",
 			text: record.type === "runtime" ? record.detail || record.event : record.message,
-			notice:
-				record.type === "error"
-					? "error"
-					: record.event === "heartbeat" || record.event === "cron"
-						? record.event
-						: undefined,
+			notice: record.type === "error" ? "error" : isTurnOpener(record.event) ? record.event : undefined,
 			ts: toUnixMs(record.ts),
 		};
 	}

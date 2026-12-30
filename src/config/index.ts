@@ -51,7 +51,7 @@ import {
 	readStringRecord,
 	resolveWorkspacePath,
 } from "./readers.js";
-import { readCronJobs, readPromptOverrides } from "./sections.js";
+import { readCronJobs, readPromptOverrides, readWakeSources } from "./sections.js";
 import type {
 	Config,
 	ConfiguredModelDefinition,
@@ -283,6 +283,7 @@ export async function loadConfig(workspacePathInput: string): Promise<Config> {
 	const heartbeat = (parsed.heartbeat ?? {}) as Record<string, unknown>;
 	const mcp = (parsed.mcp ?? {}) as Record<string, unknown>;
 	const cron = (parsed.cron ?? {}) as Record<string, unknown>;
+	const wake = readConfigTable(parsed.wake, "wake");
 	const models = (parsed.models ?? {}) as Record<string, unknown>;
 	const tts = (parsed.tts ?? {}) as Record<string, unknown>;
 	const ttsVoiceSettings = (tts.voice_settings ?? {}) as Record<string, unknown>;
@@ -319,6 +320,7 @@ export async function loadConfig(workspacePathInput: string): Promise<Config> {
 	if (token && !ownerId) throw new Error("Config value discord.owner_id is required when DISCORD_TOKEN is set");
 	assertKnownKeys(qq, "qq", ["enabled", "ws_url", "owner_id", "allowed_groups"]);
 	assertKnownKeys(cron, "cron", ["poll_seconds", "jobs"]);
+	assertKnownKeys(wake, "wake", ["sources"]);
 	const qqWsUrl = readOptionalConfigString(qq.ws_url, "qq.ws_url");
 	const qqOwnerId = readOptionalConfigString(qq.owner_id, "qq.owner_id");
 	if (qqWsUrl && !qqOwnerId) throw new Error("Config value qq.owner_id is required when qq.ws_url is set");
@@ -499,6 +501,7 @@ export async function loadConfig(workspacePathInput: string): Promise<Config> {
 			intervalMs: readInteger(heartbeat.interval_minutes, 240, "heartbeat.interval_minutes", 1) * 60_000,
 		},
 		mcp: { servers: readMcpServers(readConfigTable(mcp.servers, "mcp.servers")) },
+		wake: { sources: readWakeSources(wake.sources) },
 		cron: {
 			pollMs: readIntegerInRange(cron.poll_seconds, 60, "cron.poll_seconds", 1, 3600) * 1000,
 			jobs: readCronJobs(cron.jobs, "cron.jobs", "toml"),

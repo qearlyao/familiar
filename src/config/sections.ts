@@ -1,10 +1,12 @@
 import { daysInMonth } from "../runtime/scheduler.js";
 import { isRecord, readEnum } from "../util/guards.js";
-import { CRON_DELIVERY_MODES, CRON_FREQUENCIES } from "./enums.js";
+import { CRON_DELIVERY_MODES, CRON_FREQUENCIES, WAKE_TRUSTS } from "./enums.js";
 import {
 	assertKnownKeys,
 	readBoolean,
 	readConfigString,
+	readConfigTable,
+	readInteger,
 	readOptionalConfigString,
 	readOptionalIntegerInRange,
 	readString,
@@ -68,6 +70,45 @@ export function readPromptOverrides(
 		...(systemPrompt ? { systemPrompt } : {}),
 		...(systemPromptPath ? { systemPromptPath: resolveWorkspacePath(workspacePath, systemPromptPath) } : {}),
 	};
+}
+
+const MIN_WAKE_KEY_CHARS = 16;
+
+export function readWakeSources(value: unknown): Config["wake"]["sources"] {
+	const names = new Map<string, string>();
+	return Object.fromEntries(
+		Object.entries(readConfigTable(value, "wake.sources")).map(([name, raw]) => {
+			const path = `wake.sources.${name}`;
+			if (!/^[A-Za-z0-9._-]+$/.test(name)) {
+				throw new Error(`Config value ${path} may only be named with letters, numbers, dot, underscore, or dash`);
+			}
+			const source = readConfigTable(raw, path);
+			assertKnownKeys(source, path, ["key_env", "trust", "min_interval_seconds"]);
+			const keyEnv = readString(source.key_env, `${path}.key_env`);
+			const key = process.env[keyEnv]?.trim() ?? "";
+			// nothing slows a guesser down, so the key itself has to be out of reach
+			if (key.length < MIN_WAKE_KEY_CHARS) {
+				throw new Error(
+					`Config value ${path}.key_env needs ${keyEnv} set to at least ${MIN_WAKE_KEY_CHARS} characters`,
+				);
+			}
+			const twin = names.get(key);
+			if (twin) throw new Error(`Config value ${path} shares its key with wake.sources.${twin}; give each its own`);
+			names.set(key, name);
+			return [
+				name,
+				{
+					key,
+					trust: readEnum(
+						readConfigString(source.trust, "external", `${path}.trust`),
+						`${path}.trust`,
+						WAKE_TRUSTS,
+					),
+					minIntervalMs: readInteger(source.min_interval_seconds, 30, `${path}.min_interval_seconds`) * 1000,
+				},
+			];
+		}),
+	);
 }
 
 export function readCronJobs(rawJobs: unknown, path: string, spelling: CronJobSpelling): Config["cron"]["jobs"] {

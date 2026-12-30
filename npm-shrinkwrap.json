@@ -29,7 +29,8 @@
 				"yaml": "2.9.0"
 			},
 			"bin": {
-				"familiar": "dist/cli.js"
+				"familiar": "dist/cli.js",
+				"familiar-filament": "dist/connectors/filament.js"
 			},
 			"devDependencies": {
 				"@biomejs/biome": "2.4.15",

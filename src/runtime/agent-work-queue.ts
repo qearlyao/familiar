@@ -4,7 +4,15 @@ import type { FamiliarAgent, FamiliarAgentReply, FamiliarPromptOptions } from ".
 import type { StoredAttachment } from "../conversation/chat-log.js";
 import { promptImagesFromAttachments } from "../media/inbound-attachments.js";
 import type { ConversationRuntime } from "./conversation-runtime.js";
-import { CRON_SKIPPED, canceledJobError, HEARTBEAT_SKIPPED } from "./turn.js";
+import { canceledJobError, TURN_SKIPPED } from "./turn.js";
+
+/** runs when the turn reaches the front of the queue, so it sees the conversation as it is by then */
+export type ScheduledMessageBuilder = () =>
+	| AgentMessage
+	| typeof TURN_SKIPPED
+	| Promise<AgentMessage | typeof TURN_SKIPPED>;
+
+export type AgentWorkQueue = ReturnType<typeof createAgentWorkQueue>;
 
 export function createAgentWorkQueue(deps: { familiarAgent: FamiliarAgent }) {
 	let activeAgentOwner: string | undefined;
@@ -53,17 +61,13 @@ export function createAgentWorkQueue(deps: { familiarAgent: FamiliarAgent }) {
 
 	const promptScheduledMessage = async (
 		runtime: ConversationRuntime,
-		buildMessage: () =>
-			| AgentMessage
-			| typeof HEARTBEAT_SKIPPED
-			| typeof CRON_SKIPPED
-			| Promise<AgentMessage | typeof HEARTBEAT_SKIPPED | typeof CRON_SKIPPED>,
+		buildMessage: ScheduledMessageBuilder,
 		onEvent?: (event: AgentEvent) => void | Promise<void>,
 		options?: FamiliarPromptOptions,
-	): Promise<FamiliarAgentReply | typeof HEARTBEAT_SKIPPED | typeof CRON_SKIPPED> => {
+	): Promise<FamiliarAgentReply | typeof TURN_SKIPPED> => {
 		return enqueueAgentWork(async () => {
 			const message = await buildMessage();
-			if (message === HEARTBEAT_SKIPPED || message === CRON_SKIPPED) return message;
+			if (message === TURN_SKIPPED) return message;
 			// a scheduled turn has no slice of its own, so a call kept since the last turn rides along with it
 			const pending = runtime.pendingCallNotes();
 			const reactions = runtime.pendingReactionNotes();

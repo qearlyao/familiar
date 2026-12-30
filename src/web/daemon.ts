@@ -31,6 +31,7 @@ import { attachWebSocketStream } from "./stream.js";
 import type { WebDaemon } from "./types.js";
 import { attachWebSocketVoice, registerWebVoiceRoutes } from "./voice.js";
 import { registerWebVoiceCallRoutes, type VoiceCallDeps } from "./voice-call.js";
+import { handleWakeRequest } from "./wake-routes.js";
 
 export async function startWebDaemon({
 	config,
@@ -122,6 +123,7 @@ export async function startWebDaemon({
 
 	const server = createServer(
 		createWebRequestListener(async (request, response, url) => {
+			if (await handleWakeRequest(config, agentCore.wake, request, response, url)) return;
 			if (await handleApi(request, response, url)) return;
 			if (await serveStatic(response, url.pathname)) return;
 			sendText(response, 404, "Not found");

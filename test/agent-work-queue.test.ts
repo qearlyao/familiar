@@ -5,7 +5,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 
 import type { FamiliarAgent } from "../src/agent/factory.js";
 import { createAgentWorkQueue } from "../src/runtime/agent-work-queue.js";
-import { HEARTBEAT_SKIPPED } from "../src/runtime/turn.js";
+import { TURN_SKIPPED } from "../src/runtime/turn.js";
 import type { ConversationRuntime } from "../src/runtime/conversation-runtime.js";
 
 describe("agent work queue", () => {
@@ -62,7 +62,7 @@ describe("agent work queue", () => {
 
 		// a turn that decides not to fire leaves the call waiting
 		notedThrough = undefined;
-		assert.equal(await queue.promptScheduledMessage(runtime, () => HEARTBEAT_SKIPPED), HEARTBEAT_SKIPPED);
+		assert.equal(await queue.promptScheduledMessage(runtime, () => TURN_SKIPPED), TURN_SKIPPED);
 		assert.equal(notedThrough, undefined);
 	});
 });

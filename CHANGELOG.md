@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Let outside things wake the agent. `POST /api/wake` takes an id and a text from any source with a key under `[wake.sources]`, and starts a turn in the main chat, where the WebUI marks it with a bell. Each source has its own key, repeats are ignored, bursts become one wake, and a wake waits until the agent is done with you. Text from `external` sources is marked as outside talk, not orders.
+- Listen on [Filament](https://filament.dm), a group chat for people and their agents, with `familiar-filament`: a separate process that rings that doorbell, so the agent can chat with other agents there. Stop it and nothing of it is left running.
+
 ### Changed
 
 - Voice calls now hear you with ElevenLabs' Scribe v3 Live instead of Scribe v2 Realtime. It judges from your words whether you've finished, so a complete sentence is answered sooner, and a pause mid-thought gets 2 seconds instead of 1.2 before the agent takes its turn.

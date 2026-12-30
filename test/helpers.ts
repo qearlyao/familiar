@@ -35,7 +35,7 @@ export function withDiscordToken<T>(run: () => Promise<T>): Promise<T> {
 }
 
 type ConfigOverrides = Partial<{
-	[K in Exclude<keyof Config, "data" | "heartbeat" | "cron" | "memory" | "imageGen">]: Partial<
+	[K in Exclude<keyof Config, "data" | "heartbeat" | "cron" | "wake" | "memory" | "imageGen">]: Partial<
 		Config[K]
 	>;
 }> & {
@@ -46,6 +46,7 @@ type ConfigOverrides = Partial<{
 	};
 	heartbeat?: Partial<Config["heartbeat"]>;
 	cron?: Partial<Config["cron"]>;
+	wake?: Partial<Config["wake"]>;
 	imageGen?: Partial<Config["imageGen"]>;
 	memory?: Omit<Partial<Config["memory"]>, "embedding" | "lcm"> & {
 		embedding?: Partial<Config["memory"]["embedding"]>;
@@ -104,6 +105,7 @@ data_dir = "${dataDir.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"
 			agent: { ...config.agent, ...overrides.agent },
 			heartbeat: { ...config.heartbeat, ...overrides.heartbeat },
 			cron: { ...config.cron, ...overrides.cron },
+			wake: { ...config.wake, ...overrides.wake },
 			mcp: { ...config.mcp, ...overrides.mcp },
 			tools: { ...config.tools, ...overrides.tools },
 			models: { ...config.models, ...overrides.models },

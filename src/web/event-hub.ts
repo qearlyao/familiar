@@ -1,5 +1,5 @@
 import type { Config } from "../config/index.js";
-import type { StoredAgentEvent } from "../conversation/chat-log.js";
+import { isTurnOpener, type StoredAgentEvent } from "../conversation/chat-log.js";
 import { getContactNickname } from "../conversation/contact-note.js";
 import { eventId, toUnixMs } from "../conversation/ids.js";
 import type { ConversationRuntime } from "../runtime/conversation-runtime.js";
@@ -207,10 +207,7 @@ export function createWebEventHub(
 				}
 				publish(completion);
 			}
-			if (
-				record.type === "call_discarded" ||
-				(record.type === "runtime" && (record.event === "heartbeat" || record.event === "cron"))
-			) {
+			if (record.type === "call_discarded" || (record.type === "runtime" && isTurnOpener(record.event))) {
 				const mark = webMessageFromRecord(config, record, personaName);
 				if (mark) {
 					const { channelKey } = runtime;
@@ -224,7 +221,7 @@ export function createWebEventHub(
 						notice: mark.notice,
 						ts: mark.ts,
 					});
-					// the cron pill names its job, so the text has to arrive live, not only on reload
+					// a cron pill names its job and a wake its source, so the text has to arrive live, not only on reload
 					if (mark.text) publishDelta(channelKey, mark.id, "text", mark.text, mark.ts);
 					publish({ type: "message_completed", channelKey, messageId: mark.id, ts: mark.ts });
 				}

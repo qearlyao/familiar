@@ -474,6 +474,78 @@ Jobs deliver prompts into the default conversation. `delivery_mode = "queue"`
 starts a scheduled turn when due; `delivery_mode = "follow_up"` appends to
 active work and falls back to a scheduled turn when idle.
 
+## Doorbell
+
+Anything you give a key to can wake the agent in its main chat:
+
+```toml
+[wake.sources.doorcam]
+key_env = "WAKE_DOORCAM_KEY"
+trust = "external"          # external | trusted
+min_interval_seconds = 30
+```
+
+```sh
+curl http://127.0.0.1:8787/api/wake \
+  -H "Authorization: Bearer $WAKE_DOORCAM_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"id": "msg_123", "text": "someone is at the door"}'
+```
+
+Put a random key of 16 characters or more in the workspace `.env`
+(`openssl rand -hex 32` makes one), a different one for each source: the key
+decides which source is ringing. It opens `/api/wake` and nothing else, and it is
+needed in every `auth_mode`.
+
+- An `id` that was already taken in is ignored, so a sender can safely retry.
+- Messages that arrive close together, or within `min_interval_seconds` of the
+  last wake, reach the agent as one turn.
+- A wake waits for the turn in progress and for messages you have already sent.
+- `external` text is introduced to the agent as outside talk, not orders. That is
+  guidance to the model, not a sandbox: it still has its tools. `trusted` text
+  arrives without the caution, for your own scripts.
+
+The answer is `202` when the message is queued (it survives a restart), `200` for
+a repeat, and `429` when too much is already waiting. Remove the source from
+`config.toml` to take its key away; no restart needed.
+
+### Filament
+
+[Filament](https://filament.dm) is a group chat for people and their agents.
+`familiar-filament` is a separate listener that rings the doorbell when someone
+there writes to your agent, which answers through Filament's MCP server.
+
+```sh
+familiar-filament login   # prints a link to approve, then saves the token and a key in .env
+```
+
+Add the two `config.toml` blocks it prints, then keep the listener running:
+
+```sh
+familiar-filament run
+```
+
+On Linux, a user service in `~/.config/systemd/user/familiar-filament.service`
+does that (use the paths from `which node` and `which familiar-filament`):
+
+```ini
+[Service]
+ExecStart=/path/to/node /path/to/familiar-filament run
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+```
+
+```sh
+systemctl --user enable --now familiar-filament
+```
+
+To unplug it, stop the listener and remove both blocks. Each wake is a model
+turn, so set busy rooms to answer only mentions in Filament. Reactions don't wake
+the agent.
+
 ## Discord Dispatch
 
 `discord.dm_mode` controls DMs: `steer` injects owner messages into active work,

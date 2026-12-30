@@ -16,7 +16,7 @@ interface LoginBucket {
 	lockedUntil?: number;
 }
 
-function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string): boolean {
 	const left = Buffer.from(a);
 	const right = Buffer.from(b);
 	return left.length === right.length && timingSafeEqual(left, right);
@@ -75,7 +75,7 @@ export function verifyTotp(secret: string, token: string, now = Date.now()): boo
 	return false;
 }
 
-function readBearerToken(request: IncomingMessage): string | undefined {
+export function readBearerToken(request: IncomingMessage): string | undefined {
 	const header = request.headers.authorization;
 	if (!header) return undefined;
 	const match = header.match(/^Bearer (.+)$/i);

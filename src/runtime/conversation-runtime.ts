@@ -11,6 +11,7 @@ import {
 	type OutboundChatRecord,
 	type StoredAgentEvent,
 	type StoredAttachment,
+	type TurnOpener,
 } from "../conversation/chat-log.js";
 import { type ControlCommand, parseControlCommandText } from "../conversation/control-commands.js";
 import { ReactionRefused, reactionEmoji, reactionNoteLine } from "../conversation/reactions.js";
@@ -248,8 +249,8 @@ export class ConversationRuntime {
 		});
 	}
 
-	/** the web chat draws heartbeat and cron as pills; a cron's detail is its job name */
-	async noteRuntimeEvent(event: "heartbeat" | "heartbeat_failed" | "cron", detail: string): Promise<void> {
+	/** a cron's detail is its job name, a wake's the source that rang */
+	async noteRuntimeEvent(event: TurnOpener | "heartbeat_failed", detail: string): Promise<void> {
 		await this.appendRecord({
 			type: "runtime",
 			...buildRecordBase(this.channel, this.nextRecordId),

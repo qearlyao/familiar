@@ -93,7 +93,7 @@ export function MessageRows({
         const prev = messages[i - 1];
         const showGap = prev != null ? m.ts - prev.ts >= GAP_MS : dated;
         const latest = i === latestAssistantIndex;
-        const live = (m.notice === "heartbeat" || m.notice === "cron") && (i === last || (i === last - 1 && streaming));
+        const live = (m.notice === "heartbeat" || m.notice === "cron" || m.notice === "wake") && (i === last || (i === last - 1 && streaming));
         const kept = keep?.range && i >= keep.range[0] && i <= keep.range[1];
         return (
           <div

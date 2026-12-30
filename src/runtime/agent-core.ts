@@ -13,7 +13,9 @@ import type { MemoryService } from "../memory/service.js";
 import { createAgentWorkQueue } from "./agent-work-queue.js";
 import type { ConversationRuntime } from "./conversation-runtime.js";
 import { createRuntimeManager } from "./runtime-manager.js";
-import { createSchedulerRunner, type SchedulerDeliverySink } from "./scheduler-runner.js";
+import type { SchedulerDeliverySink } from "./scheduled-turn.js";
+import { createSchedulerRunner } from "./scheduler-runner.js";
+import { createWakeRunner, type WakeRunner } from "./wake.js";
 
 export const WEB_OWNER_ID = "owner";
 
@@ -62,6 +64,8 @@ export interface AgentCore {
 	): Promise<FamiliarAgentReply>;
 	readonly activeOwner: string | undefined;
 	rearmHeartbeat(): void;
+	/** the doorbell for messages from outside; they land in the default conversation */
+	readonly wake: Pick<WakeRunner, "ring">;
 	stop(): Promise<void>;
 }
 
@@ -94,13 +98,14 @@ export function createAgentCore(deps: {
 		},
 	});
 	const agentWork = createAgentWorkQueue({ familiarAgent: deps.familiarAgent });
-	const scheduler = createSchedulerRunner({
+	const scheduledTurns = {
 		config: deps.config,
 		agentWork,
-		familiarAgent: deps.familiarAgent,
 		resolveDefaultSession: () => primary().resolveDefaultSession(),
-		delivery: { deliver: (options) => primary().delivery.deliver(options) },
-	});
+		delivery: { deliver: (options) => primary().delivery.deliver(options) } satisfies SchedulerDeliverySink,
+	};
+	const scheduler = createSchedulerRunner({ ...scheduledTurns, familiarAgent: deps.familiarAgent });
+	const wake = createWakeRunner(scheduledTurns);
 	let schedulerStarted = false;
 
 	return {
@@ -123,6 +128,7 @@ export function createAgentCore(deps: {
 			if (schedulerStarted) return;
 			schedulerStarted = true;
 			await scheduler.start();
+			await wake.start();
 		},
 		getRuntimeForChannel: runtimeManager.getRuntimeForChannel,
 		peekRuntime: runtimeManager.peekRuntime,
@@ -152,8 +158,10 @@ export function createAgentCore(deps: {
 			return agentWork.activeOwner;
 		},
 		rearmHeartbeat: scheduler.rearmHeartbeat,
+		wake,
 		stop(): Promise<void> {
 			scheduler.stop();
+			wake.stop();
 			return runtimeManager.disconnectAll();
 		},
 	};

@@ -130,11 +130,12 @@ export class LcmSegmentManager {
 						sourceRef: `chat:${record.recordId}`,
 					},
 				});
-				this.lcmStore.clearContextItems(runtime.channelKey);
 				this.lcmStore.clearSessionState(runtime.channelKey);
+				// the summaries that outlive retention stay in lcm_context_items and open the next session
 				const retention = this.lcmStore.applyNewSessionRetention({
 					newSessionRetainDepth: this.newSessionRetainDepth(),
 					activeSegmentId: nextSegmentId,
+					resetSessionKey: runtime.channelKey,
 				});
 				indexDeletes = retention.indexDeletes;
 			})

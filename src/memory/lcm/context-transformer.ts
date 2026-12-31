@@ -350,18 +350,16 @@ export class LcmContextTransformer {
 	}): Promise<StoredLcmSummary[]> {
 		const created: StoredLcmSummary[] = [];
 		for (let depth = 1; depth < this.settings.maxSummaryDepth; depth += 1) {
-			for (const candidateIds of contiguousRuntimeSummaryRuns(
-				input.state.items,
-				depth,
-				this.settings.condenseGroupSize,
-			)) {
+			for (const run of contiguousRuntimeSummaryRuns(input.state.items, depth, this.settings.condenseGroupSize)) {
 				const condensed = await condense({
 					segmentId: this.segmentManager.activeSegmentId(input.sessionKey),
 					depth,
 					store: this.lcmStore,
 					summarizer: this.summarizer,
 					config: this.settings,
-					candidateIds,
+					summaryIds: run.ids,
+					previousSummary:
+						run.previousId === undefined ? undefined : this.lcmStore.getSummary(run.previousId)?.text,
 					indexer: this.indexer,
 					signal: input.signal,
 				});
@@ -657,16 +655,23 @@ function applyCondensedRuntimeSummaries(
 }
 
 /** Runs of adjacent persisted summaries at one depth, so a condensed group never spans a gap. */
-function contiguousRuntimeSummaryRuns(items: readonly LcmContextItem[], depth: number, minLength: number): number[][] {
-	const runs: number[][] = [];
-	let run: number[] = [];
+function contiguousRuntimeSummaryRuns(
+	items: readonly LcmContextItem[],
+	depth: number,
+	minLength: number,
+): Array<{ ids: number[]; previousId?: number }> {
+	const runs: Array<{ ids: number[]; previousId?: number }> = [];
+	let ids: number[] = [];
+	let previousId: number | undefined;
 	for (const item of [...items, undefined]) {
-		if (item?.type === "summary" && item.depth === depth && item.persistedSummaryId !== undefined) {
-			run.push(item.persistedSummaryId);
+		const summaryId = item?.type === "summary" ? item.persistedSummaryId : undefined;
+		if (summaryId !== undefined && item?.type === "summary" && item.depth === depth) {
+			ids.push(summaryId);
 			continue;
 		}
-		if (run.length >= minLength) runs.push(run);
-		run = [];
+		if (ids.length >= minLength) runs.push({ ids, previousId });
+		previousId = summaryId ?? ids.at(-1) ?? previousId;
+		ids = [];
 	}
 	return runs;
 }

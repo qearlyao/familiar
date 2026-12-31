@@ -108,8 +108,8 @@ describe("memory doctor and operator", () => {
 				segmentId: "seg-context",
 				depth: 1,
 				status: "ready",
-				text: "summary without snapshot",
-				source: source("missing-snapshot"),
+				text: "context summary",
+				source: source("context-summary"),
 			});
 			service.lcmStore.db
 				.prepare(
@@ -135,7 +135,6 @@ describe("memory doctor and operator", () => {
 			assert.ok(kinds.includes("orphan_empty_segment"));
 			assert.ok(kinds.includes("stale_lcm_index_source"));
 			assert.ok(kinds.includes("broken_context_ordering"));
-			assert.ok(kinds.includes("missing_pruned_summary_snapshot"));
 			assert.ok(kinds.includes("embedding_mismatch"));
 		} finally {
 			service.close();

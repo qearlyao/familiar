@@ -46,7 +46,6 @@ export interface LcmSummaryRow {
 	pinned: number;
 	covers_from_record_id: number | null;
 	covers_to_record_id: number | null;
-	snapshot_json: string | null;
 	source_type: string;
 	source_path: string | null;
 	source_line: number | null;

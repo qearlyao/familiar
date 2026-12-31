@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { describe, it } from "node:test";
 
 import { LcmStore } from "../src/memory/lcm/store.js";
-import type { LcmSourceProvenance, LcmSummarySnapshot } from "../src/memory/lcm/types.js";
+import type { LcmSourceProvenance } from "../src/memory/lcm/types.js";
 
 async function tempDbPath(t: { after(fn: () => Promise<void>): void }): Promise<string> {
 	const dir = await mkdtemp(resolve(tmpdir(), "familiar-lcm-"));
@@ -30,7 +30,7 @@ describe("LcmStore", () => {
 	it("creates the normalized source DB and round-trips records with provenance", async (t) => {
 		const store = await openStore(t);
 		try {
-			assert.equal(store.schemaVersion(), 10);
+			assert.equal(store.schemaVersion(), 11);
 			store.ensureSegment({
 				id: "seg-a",
 				sessionId: "session-a",
@@ -293,186 +293,6 @@ describe("LcmStore", () => {
 		}
 	});
 
-	it("snapshot_json populated on retainDepth 0", async (t) => {
-		const store = await openStore(t);
-		try {
-			const first = store.insertRecord({
-				segmentId: "seg-snapshot",
-				kind: "user",
-				text: "please inspect the plan",
-				happenedAt: "2026-05-10T01:00:00.000Z",
-				source: source(1),
-				metadata: { role: "user" },
-			});
-			const longText = `${"a".repeat(4096)}tail`;
-			const second = store.insertRecord({
-				segmentId: "seg-snapshot",
-				kind: "assistant",
-				text: longText,
-				parts: [
-					{ kind: "thinking", text: "Need the current plan." },
-					{ kind: "tool_call", toolCallId: "call-1", toolName: "read", arguments: { path: "PLAN.md" } },
-					{ kind: "tool_result", toolCallId: "call-1", toolName: "read", output: { ok: true } },
-				],
-				happenedAt: "2026-05-10T01:01:00.000Z",
-				source: source(2),
-				attachments: [{ id: "att-1", name: "plan.txt", kind: "text", note: "plan excerpt" }],
-			});
-			const summaryId = store.insertSummary({
-				segmentId: "seg-snapshot",
-				depth: 1,
-				status: "ready",
-				text: "summary over raw records",
-				coversFromRecordId: first,
-				coversToRecordId: second,
-				source: { sourceType: "manual", sourceRef: "sum:snapshot" },
-			});
-			store.closeSegment("seg-snapshot", "2026-05-10T02:00:00.000Z");
-
-			store.applyNewSessionRetention({ newSessionRetainDepth: 0 });
-
-			assert.deepEqual(store.listRecords("seg-snapshot"), []);
-			const summary = store.getSummary(summaryId);
-			assert.ok(summary);
-			assert.equal(summary.coversFromRecordId, null);
-			assert.equal(summary.coversToRecordId, null);
-			const snapshot = summary.snapshot as LcmSummarySnapshot | null;
-			assert.deepEqual(
-				snapshot?.map((item) => ({
-					id: item.id,
-					kind: item.kind,
-					happened_at: item.happened_at,
-					role: item.role,
-					parts: item.parts,
-					attachments: item.attachments,
-				})),
-				[
-					{
-						id: first,
-						kind: "user",
-						happened_at: "2026-05-10T01:00:00.000Z",
-						role: "user",
-						parts: null,
-						attachments: null,
-					},
-					{
-						id: second,
-						kind: "assistant",
-						happened_at: "2026-05-10T01:01:00.000Z",
-						role: "assistant",
-						parts: [
-							{ kind: "thinking", text: "Need the current plan." },
-							{ kind: "tool_call", toolCallId: "call-1", toolName: "read", arguments: { path: "PLAN.md" } },
-							{ kind: "tool_result", toolCallId: "call-1", toolName: "read", output: { ok: true } },
-						],
-						attachments: [{ id: "att-1", name: "plan.txt", kind: "text", note: "plan excerpt" }],
-					},
-				],
-			);
-			assert.equal(snapshot?.[0]?.text, "please inspect the plan");
-			assert.equal(snapshot?.[1]?.text.length, 4096);
-			assert.ok(snapshot?.[1]?.text.endsWith("…[truncated]"));
-		} finally {
-			store.close();
-		}
-	});
-
-	it("only surviving summaries snapshotted on retainDepth 2", async (t) => {
-		const store = await openStore(t);
-		try {
-			const first = store.insertRecord({
-				segmentId: "seg-depth",
-				kind: "user",
-				text: "depth retention source",
-				happenedAt: "2026-05-10T01:00:00.000Z",
-				source: source(1),
-			});
-			const second = store.insertRecord({
-				segmentId: "seg-depth",
-				kind: "assistant",
-				text: "depth retention reply",
-				happenedAt: "2026-05-10T01:01:00.000Z",
-				source: source(2),
-			});
-			store.insertSummary({
-				segmentId: "seg-depth",
-				depth: 1,
-				status: "ready",
-				text: "depth one summary",
-				coversFromRecordId: first,
-				coversToRecordId: second,
-				source: { sourceType: "manual", sourceRef: "sum:d1" },
-			});
-			const retainedId = store.insertSummary({
-				segmentId: "seg-depth",
-				depth: 2,
-				status: "ready",
-				text: "depth two summary",
-				coversFromRecordId: first,
-				coversToRecordId: second,
-				source: { sourceType: "manual", sourceRef: "sum:d2" },
-			});
-			store.closeSegment("seg-depth", "2026-05-10T02:00:00.000Z");
-
-			store.applyNewSessionRetention({ newSessionRetainDepth: 2 });
-
-			const summaries = store.listSummaries("seg-depth");
-			assert.deepEqual(
-				summaries.map((summary) => ({ id: summary.id, depth: summary.depth, text: summary.text })),
-				[{ id: retainedId, depth: 2, text: "depth two summary" }],
-			);
-			const snapshot = summaries[0]?.snapshot as LcmSummarySnapshot | null | undefined;
-			assert.deepEqual(
-				snapshot?.map((item) => ({ id: item.id, kind: item.kind, text: item.text })),
-				[
-					{ id: first, kind: "user", text: "depth retention source" },
-					{ id: second, kind: "assistant", text: "depth retention reply" },
-				],
-			);
-		} finally {
-			store.close();
-		}
-	});
-
-	it("no snapshot written on retainDepth -1", async (t) => {
-		const store = await openStore(t);
-		try {
-			const first = store.insertRecord({
-				segmentId: "seg-keep",
-				kind: "user",
-				text: "kept raw",
-				happenedAt: "2026-05-10T01:00:00.000Z",
-				source: source(1),
-			});
-			const summaryId = store.insertSummary({
-				segmentId: "seg-keep",
-				depth: 1,
-				status: "ready",
-				text: "kept summary",
-				coversFromRecordId: first,
-				coversToRecordId: first,
-				source: { sourceType: "manual", sourceRef: "sum:keep" },
-			});
-			store.closeSegment("seg-keep", "2026-05-10T02:00:00.000Z");
-
-			store.applyNewSessionRetention({ newSessionRetainDepth: -1 });
-
-			assert.equal(store.listRecords("seg-keep").length, 1);
-			assert.equal(store.listSummaries("seg-keep").length, 1);
-			assert.equal(store.getSummary(summaryId)?.snapshot, null);
-			assert.equal(
-				(
-					store.db.prepare("SELECT snapshot_json FROM lcm_summaries WHERE id = ?").get(summaryId) as {
-						snapshot_json: string | null;
-					}
-				).snapshot_json,
-				null,
-			);
-		} finally {
-			store.close();
-		}
-	});
-
 	it("keeps only retained-depth or pinned summaries for positive newSessionRetainDepth", async (t) => {
 		const store = await storeWithClosedSegments(t);
 		try {
@@ -493,6 +313,50 @@ describe("LcmStore", () => {
 				],
 			);
 			assert.equal(report.indexDeletes.filter((item) => item.corpus === "lcm_summary").length, 1);
+		} finally {
+			store.close();
+		}
+	});
+
+	it("leaves the reset session its deep enough summaries, and other sessions all of theirs", async (t) => {
+		const store = await openStore(t);
+		try {
+			const add = (segmentId: string, depth: number) =>
+				store.insertSummary({
+					segmentId,
+					depth,
+					status: "ready",
+					text: `${segmentId} d${depth}`,
+					source: { sourceType: "manual", sourceRef: `sum:${segmentId}:${depth}` },
+				});
+			const reset = [add("seg-reset", 1), add("seg-reset", 2)];
+			const other = [add("seg-other", 1), add("seg-other", 2)];
+			const items = (ids: number[]) =>
+				ids.map((summaryId) => ({ summaryId, fingerprint: `summary-${summaryId}`, happenedAt: null }));
+			store.replaceContextItems("room-reset", items(reset));
+			store.replaceContextItems("room-other", items(other));
+			store.closeSegment("seg-reset");
+			store.closeSegment("seg-other");
+
+			store.applyNewSessionRetention({ newSessionRetainDepth: 2, resetSessionKey: "room-reset" });
+
+			const context = (key: string) => store.listContextItems(key).map((item) => [item.ordinal, item.summaryId]);
+			assert.deepEqual(context("room-reset"), [[0, reset[1]]]);
+			assert.deepEqual(context("room-other"), [[0, other[0]], [1, other[1]]]);
+		} finally {
+			store.close();
+		}
+	});
+
+	it("drops the raw message copies older versions kept beside summaries", async (t) => {
+		const path = await tempDbPath(t);
+		let store = new LcmStore({ path });
+		store.db.exec("ALTER TABLE lcm_summaries ADD COLUMN snapshot_json TEXT");
+		store.close();
+		store = new LcmStore({ path });
+		try {
+			const columns = store.db.prepare("PRAGMA table_info(lcm_summaries)").all() as Array<{ name: string }>;
+			assert.ok(!columns.some((column) => column.name === "snapshot_json"));
 		} finally {
 			store.close();
 		}
@@ -602,7 +466,7 @@ describe("LcmStore", () => {
 
 		store = new LcmStore({ path });
 		try {
-			assert.equal(store.schemaVersion(), 10);
+			assert.equal(store.schemaVersion(), 11);
 			assert.deepEqual(
 				store.listContextItems("room-legacy").map((item) => ({
 					ordinal: item.ordinal,

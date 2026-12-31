@@ -36,7 +36,6 @@ export function runDoctor(stores: DoctorStores, opts: Record<string, never> = {}
 	findStaleLcmIndexRows(stores, findings);
 	findBrokenContextOrdering(stores, findings);
 	findSummaryFkViolations(stores, findings);
-	findMissingPrunedSnapshots(stores, findings);
 	findRequiresReindex(stores, findings);
 	findEmbeddingMismatches(stores, findings);
 	return { findings, clean: findings.length === 0 };
@@ -109,9 +108,6 @@ export function applyDoctorFixes(stores: DoctorStores, report: DoctorReport): { 
 
 	if (report.findings.some((finding) => finding.kind === "summary_fk_violation")) {
 		warnings.push("summary FK violations were not modified; inspect LCM summary lineage manually");
-	}
-	if (report.findings.some((finding) => finding.kind === "missing_pruned_summary_snapshot")) {
-		warnings.push("missing pruned summary snapshots were not modified; inspect retained summaries manually");
 	}
 	if (report.findings.some((finding) => finding.kind === "embedding_mismatch")) {
 		warnings.push("embedding mismatches were not rebuilt; run 'familiar memory reindex'");
@@ -276,25 +272,6 @@ function findSummaryFkViolations(stores: DoctorStores, findings: DoctorFinding[]
 		findings.push({
 			kind: "summary_fk_violation",
 			detail: `summary ${row.summary_id} references missing parent summary ${row.parent_summary_id}`,
-			fixable: false,
-		});
-	}
-}
-
-function findMissingPrunedSnapshots(stores: DoctorStores, findings: DoctorFinding[]): void {
-	const rows = stores.lcm.db
-		.prepare(
-			`SELECT id
-			 FROM lcm_summaries
-			 WHERE covers_from_record_id IS NULL
-			   AND snapshot_json IS NULL
-			 ORDER BY id`,
-		)
-		.all() as { id: number }[];
-	for (const row of rows) {
-		findings.push({
-			kind: "missing_pruned_summary_snapshot",
-			detail: `summary ${row.id} has pruned raw coverage without snapshot_json`,
 			fixable: false,
 		});
 	}

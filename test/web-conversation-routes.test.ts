@@ -215,6 +215,11 @@ describe("web conversation routes", () => {
 		const { sessions } = JSON.parse(response.body) as { sessions: Array<{ key: string; context?: unknown }> };
 		assert.deepEqual(sessions[0].context, { tokens: 2000, limit: 100_000, breakdown: { summaries: 100, pending: 200, fresh: 50, other: 20 } });
 		assert.equal(sessions[1].context, undefined);
+
+		records.push({ type: "runtime", event: "reset" } as never);
+		const afterNew = new FakeResponse();
+		await handler(jsonRequest({}), afterNew as unknown as ServerResponse, new URL("http://localhost/api/web/sessions"));
+		assert.equal(JSON.parse(afterNew.body).sessions[0].context, undefined);
 	});
 
 	it("still lists sessions when a channel override names a model that is no longer allowlisted", async (t) => {

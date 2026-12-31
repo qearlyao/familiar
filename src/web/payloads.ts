@@ -29,9 +29,11 @@ export function agentSettingsPayload(
 	};
 }
 
+/** what the last reply reported using; nothing yet if /new came after it */
 export function lastContextTokens(records: readonly ChatLogRecord[]): number | undefined {
 	for (let i = records.length - 1; i >= 0; i--) {
 		const record = records[i];
+		if (record.type === "runtime" && record.event === "reset") return undefined;
 		if (record.type !== "agent_event" || record.event.type !== "message_end") continue;
 		const usage = record.event.usage;
 		if (usage) return usage.input + usage.cacheRead + usage.cacheWrite + usage.output;

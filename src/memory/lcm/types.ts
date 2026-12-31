@@ -85,26 +85,6 @@ export interface StoredLcmRecord {
 	updatedAt: number;
 }
 
-export type LcmSummarySnapshot = Array<{
-	id: number;
-	kind: LcmRecordKind;
-	happened_at: string;
-	role: string | null;
-	text: string;
-	parts: LcmRecordPart[] | null;
-	attachments: LcmAttachmentNote[] | null;
-}>;
-
-export interface LcmSummaryParentSnapshot {
-	summaryId: number;
-	depth: number;
-	text: string;
-	coversFromRecordId: number | null;
-	coversToRecordId: number | null;
-	snapshot: LcmSummarySnapshot | LcmSummaryParentSnapshot[] | null;
-	parents: LcmSummaryParentSnapshot[];
-}
-
 export interface LcmSummarySourceInput {
 	recordId?: number | null;
 	sourceRef?: string | null;
@@ -137,7 +117,6 @@ export interface StoredLcmSummary {
 	coversToRecordId: number | null;
 	source: LcmSourceProvenance;
 	metadata: Record<string, unknown> | null;
-	snapshot: LcmSummarySnapshot | LcmSummaryParentSnapshot[] | null;
 	parents: number[];
 	createdAt: number;
 	updatedAt: number;
@@ -173,6 +152,8 @@ export interface StoredLcmSessionState {
 export interface LcmRetentionOptions {
 	newSessionRetainDepth: number;
 	activeSegmentId?: string | null;
+	/** the session starting over; summaries other sessions still have in context are never pruned */
+	resetSessionKey?: string;
 	vacuum?: boolean;
 }
 

@@ -868,7 +868,8 @@ export function useChat(): ChatHook {
 
   const notifyNewChat = useCallback(() => {
     appendSystemMessage("started fresh", "reset");
-  }, [appendSystemMessage]);
+    refreshContext();
+  }, [appendSystemMessage, refreshContext]);
 
   return {
     messages,

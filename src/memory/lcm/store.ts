@@ -32,7 +32,6 @@ import type {
 	LcmSummarySourceRow,
 } from "./store/row-types.js";
 import { jsonOrNull } from "./store/serialization.js";
-import { buildSummaryParentSnapshot, buildSummarySnapshot } from "./store/snapshots.js";
 import type {
 	LcmContextItemInput,
 	LcmRecordInput,
@@ -262,10 +261,6 @@ export class LcmStore {
 		return rows.map(contextItemFromRow);
 	}
 
-	clearContextItems(sessionKey: string): void {
-		this.db.prepare("DELETE FROM lcm_context_items WHERE session_key = ?").run(sessionKey);
-	}
-
 	getSessionState(sessionKey: string): StoredLcmSessionState | null {
 		const row = this.db
 			.prepare(
@@ -332,20 +327,20 @@ export class LcmStore {
 
 			for (const segmentId of segmentIds) {
 				if (retainDepth > 0) {
-					this.snapshotSummariesForPrunedChildren(segmentId, retainDepth);
 					const summaries = this.db
-						.prepare("SELECT id FROM lcm_summaries WHERE segment_id = ? AND pinned = 0 AND depth < ?")
-						.all(segmentId, retainDepth) as { id: number }[];
+						.prepare(
+							`DELETE FROM lcm_summaries
+							 WHERE segment_id = ? AND pinned = 0 AND depth < ?
+							   AND id NOT IN (SELECT summary_id FROM lcm_context_items WHERE session_key IS NOT ?)
+							 RETURNING id`,
+						)
+						.all(segmentId, retainDepth, options.resetSessionKey ?? null) as { id: number }[];
 					for (const summary of summaries) {
 						report.indexDeletes.push({ corpus: "lcm_summary", sourceId: lcmSummaryIndexSourceId(summary.id) });
 					}
-					report.summariesDeleted += this.db
-						.prepare("DELETE FROM lcm_summaries WHERE segment_id = ? AND pinned = 0 AND depth < ?")
-						.run(segmentId, retainDepth).changes;
-					// lcm_summary_parents rows for pruned summaries are removed by ON DELETE CASCADE.
+					report.summariesDeleted += summaries.length;
+					// lcm_summary_parents and lcm_context_items rows for pruned summaries are removed by ON DELETE CASCADE.
 				}
-
-				this.snapshotSummariesForPrunedRecords(segmentId);
 
 				const records = this.db.prepare("SELECT id FROM lcm_records WHERE segment_id = ?").all(segmentId) as {
 					id: number;
@@ -360,6 +355,9 @@ export class LcmStore {
 					.prepare("UPDATE lcm_segments SET raw_pruned_at = ?, updated_at = unixepoch() WHERE id = ?")
 					.run(new Date().toISOString(), segmentId);
 			}
+			// close the ordinal gaps the cascade left
+			const { resetSessionKey } = options;
+			if (resetSessionKey) this.replaceContextItems(resetSessionKey, this.listContextItems(resetSessionKey));
 		};
 		if (this.db.inTransaction) runRetention();
 		else this.db.transaction(runRetention).immediate();
@@ -430,49 +428,5 @@ export class LcmStore {
 			map.set(row.summary_id, parents);
 		}
 		return map;
-	}
-
-	private snapshotSummariesForPrunedRecords(segmentId: string): void {
-		const summaries = this.db
-			.prepare(
-				`SELECT * FROM lcm_summaries
-				 WHERE segment_id = ?
-				   AND covers_from_record_id IS NOT NULL
-				   AND covers_to_record_id IS NOT NULL
-				   AND snapshot_json IS NULL
-				   AND EXISTS (
-				    SELECT 1 FROM lcm_records r
-				    WHERE r.segment_id = lcm_summaries.segment_id
-				      AND r.id BETWEEN lcm_summaries.covers_from_record_id AND lcm_summaries.covers_to_record_id
-				   )
-				 ORDER BY depth, id`,
-			)
-			.all(segmentId) as LcmSummaryRow[];
-		const update = this.db.prepare(
-			"UPDATE lcm_summaries SET snapshot_json = ?, updated_at = unixepoch() WHERE id = ?",
-		);
-		for (const summary of summaries) {
-			update.run(jsonOrNull(buildSummarySnapshot(this.db, summary)), summary.id);
-		}
-	}
-
-	private snapshotSummariesForPrunedChildren(segmentId: string, retainDepth: number): void {
-		const rows = this.db
-			.prepare(
-				`SELECT * FROM lcm_summaries
-				 WHERE segment_id = ?
-				   AND pinned = 0
-				   AND depth >= ?
-				 ORDER BY depth DESC, id`,
-			)
-			.all(segmentId, retainDepth) as LcmSummaryRow[];
-		const update = this.db.prepare(
-			"UPDATE lcm_summaries SET snapshot_json = ?, updated_at = unixepoch() WHERE id = ?",
-		);
-		for (const row of rows) {
-			const snapshot = buildSummaryParentSnapshot(this.db, row.id, new Set<number>());
-			if (snapshot.parents.length === 0) continue;
-			update.run(jsonOrNull(snapshot.parents), row.id);
-		}
 	}
 }

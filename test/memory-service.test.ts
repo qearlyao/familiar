@@ -292,7 +292,7 @@ describe("MemoryService", () => {
 		});
 	});
 
-	it("clears persisted LCM context items when runtime segment rotates on reset", async (t) => {
+	it("keeps persisted LCM context items when nothing is pruned on reset", async (t) => {
 		const baseConfig = await memoryConfig(t);
 		const config = {
 			...baseConfig,
@@ -339,7 +339,7 @@ describe("MemoryService", () => {
 				await runtime.resetConversation("new conversation requested");
 				await service.flush();
 
-				assert.equal(service.lcmStore.listContextItems("web-web-room").length, 0);
+				assert.equal(service.lcmStore.listContextItems("web-web-room").length, 1);
 			} finally {
 				unsubscribe();
 				await runtime.disconnect();
@@ -957,67 +957,92 @@ describe("MemoryService", () => {
 		});
 	});
 
-	it("invalidates in-memory LCM state on reset so summaries do not leak into the next segment", async (t) => {
-		const baseConfig = await memoryConfig(t);
-		const config = lcmCompactionConfig(baseConfig);
-		const summarizer = fixedSummary("The old alpha and beta details were compacted.");
+	for (const { retainDepth, carried } of [
+		{ retainDepth: 0, carried: true },
+		{ retainDepth: 2, carried: false },
+	]) {
+		it(`opens the next session with ${carried ? "the kept summaries" : "nothing"} at retain depth ${retainDepth}`, async (t) => {
+			const config = lcmCompactionConfig(await memoryConfig(t));
+			config.memory.lcm.newSessionRetainDepth = retainDepth;
+			const sessionKey = "room-carry";
+			const options = { sessionKey, sessionId: "session-a", model: { contextWindow: 10_000 } as any };
+			const next = [userTurn("brand new tail delta", 4)];
+
+			await withEmbeddingFetch([1, 0, 0], async () => {
+				const summarizer = fixedSummary("The old alpha and beta details were compacted.");
+				const service = MemoryService.createWithoutRuntime(config, { summarizer });
+				const runtime = await ConversationRuntime.connect({ channelKey: sessionKey, log: memoryLog(), ownerId: "owner" });
+				const unsubscribe = service.subscribeRuntime(runtime, "session-a");
+				try {
+					await service.transformContext(
+						[userTurn("old detail alpha", 1), assistantTurn("old detail beta", 2), userTurn("fresh detail gamma", 3)],
+						undefined,
+						options,
+					);
+					assert.equal(service.lcmStore.listSummaries().length, 1);
+
+					await runtime.resetConversation("new conversation requested");
+
+					assert.deepEqual(service.lcmStore.listRecords(), []);
+					assert.equal(service.lcmStore.listSummaries().length, carried ? 1 : 0);
+					const text = renderMessages(await service.transformContext(next, undefined, options));
+					assert.equal(/The old alpha and beta details were compacted/.test(text), carried);
+					assert.doesNotMatch(text, /old detail|fresh detail gamma/);
+					assert.match(text, /brand new tail delta/);
+					assert.equal((service.getContextBreakdown(sessionKey)?.summaries ?? 0) > 0, carried);
+				} finally {
+					unsubscribe();
+					await runtime.disconnect();
+					service.close();
+				}
+				await withMemoryService(config, { summarizer }, async (restarted) => {
+					const text = renderMessages(await restarted.transformContext(next, undefined, options));
+					assert.equal(/The old alpha and beta details were compacted/.test(text), carried);
+				});
+			});
+		});
+	}
+
+	it("condenses carried summaries together with the new session's, oldest first", async (t) => {
+		const config = lcmCompactionConfig(await memoryConfig(t));
+		Object.assign(config.memory.lcm, {
+			newSessionRetainDepth: 0,
+			leafChunkTokens: 6,
+			condenseGroupSize: 2,
+			condensedTargetTokens: 8,
+			maxSummaryDepth: 2,
+		});
+		const sessionKey = "room-condense";
+		const options = { sessionKey, sessionId: "session-a", model: { contextWindow: 10_000 } as any };
+		let condensed = "";
+		const summarizer: LcmSummarizer = {
+			async summarizeLeaf(input) {
+				return `leaf about ${input.text.match(/topic \w+/)?.[0]}`;
+			},
+			async summarizeCondensed(input) {
+				condensed = input.text;
+				return "both sessions";
+			},
+		};
 
 		await withEmbeddingFetch([1, 0, 0], async () => {
-			const service = createMemoryService(config, { summarizer });
-			const log = memoryLog();
-			const runtime = await ConversationRuntime.connect({
-				channelKey: "room-rotation-invalidate",
-				log,
-				ownerId: "owner",
-			});
-			const unsubscribe = service.subscribeRuntime(runtime, "session-a");
-			const freshTail = { role: "user" as const, content: "fresh detail gamma", timestamp: 3 };
-			try {
-				await service.transformContext(
-					[
-						{ role: "user" as const, content: "old detail alpha", timestamp: 1 },
-						{
-							role: "assistant" as const,
-							content: [{ type: "text" as const, text: "old detail beta" }],
-							api: "test",
-							provider: "test",
-							model: "test",
-							usage: zeroUsage(),
-							stopReason: "stop" as const,
-							timestamp: 2,
-						},
-						freshTail,
-					],
-					undefined,
-					{ sessionKey: "room-rotation-invalidate", sessionId: "session-a", model: { contextWindow: 10_000 } as any },
-				);
-
-				await runtime.resetConversation("new conversation requested");
-				await service.flush();
-
-				const afterReset = await service.transformContext(
-					[{ role: "user" as const, content: "brand new tail delta", timestamp: 4 }],
-					undefined,
-					{
-						sessionKey: "room-rotation-invalidate",
-						sessionId: "session-a",
-						model: { contextWindow: 10_000 } as any,
-					},
-				);
-
-				assert.doesNotMatch(renderMessages(afterReset), /old detail alpha|old detail beta|<from_earlier\b/);
-
-				const store = LcmStore.open(config);
+			await withMemoryService(config, { summarizer }, async (service) => {
+				const runtime = await ConversationRuntime.connect({ channelKey: sessionKey, log: memoryLog(), ownerId: "owner" });
+				const unsubscribe = service.subscribeRuntime(runtime, "session-a");
 				try {
-					assert.equal(store.listContextItems("room-rotation-invalidate").length, 0);
+					await service.transformContext([userTurn("topic first", 1), userTurn("tail", 2)], undefined, options);
+					await runtime.resetConversation("new conversation requested");
+					const text = renderMessages(
+						await service.transformContext([userTurn("topic second", 3), userTurn("tail", 4)], undefined, options),
+					);
+					assert.match(condensed, /leaf about topic first[\s\S]*leaf about topic second/);
+					assert.match(text, /both sessions/);
+					assert.doesNotMatch(text, /leaf about/);
 				} finally {
-					store.close();
+					unsubscribe();
+					await runtime.disconnect();
 				}
-			} finally {
-				unsubscribe();
-				await runtime.disconnect();
-				service.close();
-			}
+			});
 		});
 	});
 

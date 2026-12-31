@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 export function runLcmMigrations(db: Database.Database): void {
 	db.pragma("journal_mode = WAL");
@@ -64,7 +64,6 @@ export function runLcmMigrations(db: Database.Database): void {
 				pinned INTEGER NOT NULL DEFAULT 0,
 				covers_from_record_id INTEGER REFERENCES lcm_records(id) ON DELETE SET NULL,
 				covers_to_record_id INTEGER REFERENCES lcm_records(id) ON DELETE SET NULL,
-				snapshot_json TEXT,
 				source_type TEXT NOT NULL,
 				source_path TEXT,
 				source_line INTEGER,
@@ -117,7 +116,7 @@ export function runLcmMigrations(db: Database.Database): void {
 		`);
 
 		migrateRecordPartsColumn(db);
-		migrateSummarySnapshotColumn(db);
+		dropSummarySnapshotColumn(db);
 		migrateContextItemsSummaryOnly(db);
 		db.exec(`
 			CREATE INDEX IF NOT EXISTS idx_lcm_context_items_session ON lcm_context_items(session_key);
@@ -149,10 +148,11 @@ function migrateRecordPartsColumn(db: Database.Database): void {
 	db.prepare("ALTER TABLE lcm_records ADD COLUMN parts_json TEXT").run();
 }
 
-function migrateSummarySnapshotColumn(db: Database.Database): void {
+// held copies of the raw messages /new had already deleted
+function dropSummarySnapshotColumn(db: Database.Database): void {
 	const columns = db.prepare("PRAGMA table_info(lcm_summaries)").all() as Array<{ name: string }>;
-	if (columns.some((column) => column.name === "snapshot_json")) return;
-	db.prepare("ALTER TABLE lcm_summaries ADD COLUMN snapshot_json TEXT").run();
+	if (!columns.some((column) => column.name === "snapshot_json")) return;
+	db.prepare("ALTER TABLE lcm_summaries DROP COLUMN snapshot_json").run();
 }
 
 function migrateContextItemsSummaryOnly(db: Database.Database): void {

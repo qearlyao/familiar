@@ -290,9 +290,10 @@ condense_group_size = 4
 
 max_summary_depth = 2
 
-# Context retained after /new. -1 keeps all context, 0 keeps all summaries,
-# and positive values keep summaries at that depth or higher; 2 keeps d2+.
-new_session_retain_depth = 2
+# What /new keeps. Kept summaries open the new session and stay searchable; everything else is deleted.
+# 0 keeps every summary, and positive values keep summaries at that depth or higher; 2 keeps d2+.
+# -1 also keeps the raw messages, searchable but out of context.
+new_session_retain_depth = 0
 
 max_rounds = 10
 

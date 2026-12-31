@@ -469,9 +469,9 @@ api_key_env = "ALT_GEMINI_KEY"
 			weightRecency: 0.08,
 			weightIntensity: 0.1,
 		});
-		assert.equal(config.memory.lcm.newSessionRetainDepth, 2);
+		assert.equal(config.memory.lcm.newSessionRetainDepth, 0);
 		assert.deepEqual(config.memory.lcm, {
-			newSessionRetainDepth: 2,
+			newSessionRetainDepth: 0,
 			enabled: true,
 			model: "anthropic/claude-sonnet-4-5",
 			provider: "anthropic",

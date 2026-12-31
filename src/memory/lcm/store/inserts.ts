@@ -49,9 +49,9 @@ export function insertSummaryPrepared(
 		.prepare(
 			`INSERT INTO lcm_summaries (
 				summary_key, segment_id, depth, status, text_full, pinned,
-				covers_from_record_id, covers_to_record_id, snapshot_json, source_type, source_path,
+				covers_from_record_id, covers_to_record_id, source_type, source_path,
 				source_line, source_record_id, source_message_id, source_ref, metadata_json
-			 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		)
 		.run(
 			normalized.summaryKey,
@@ -62,7 +62,6 @@ export function insertSummaryPrepared(
 			normalized.pinned ? 1 : 0,
 			normalized.coversFromRecordId,
 			normalized.coversToRecordId,
-			null,
 			normalized.source.sourceType,
 			normalized.source.sourcePath ?? null,
 			normalized.source.sourceLine ?? null,

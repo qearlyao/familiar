@@ -668,8 +668,8 @@ export async function loadConfig(workspacePathInput: string): Promise<Config> {
 					? readInteger(memoryLcm.max_summary_depth, 2, "memory.lcm.max_summary_depth", 1)
 					: 2,
 				newSessionRetainDepth: memoryLcmEnabled
-					? readInteger(memoryLcm.new_session_retain_depth, 2, "memory.lcm.new_session_retain_depth", -1)
-					: 2,
+					? readInteger(memoryLcm.new_session_retain_depth, 0, "memory.lcm.new_session_retain_depth", -1)
+					: 0,
 				maxRounds: memoryLcmEnabled ? readInteger(memoryLcm.max_rounds, 10, "memory.lcm.max_rounds", 1) : 10,
 				cacheTtlMs: memoryLcmEnabled
 					? readInteger(memoryLcm.cache_ttl_ms, 300_000, "memory.lcm.cache_ttl_ms", 1)

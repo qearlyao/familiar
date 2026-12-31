@@ -13,7 +13,6 @@ import { LcmContextTransformer } from "../src/memory/lcm/context-transformer.js"
 import { LcmSegmentManager } from "../src/memory/lcm/segment-manager.js";
 import { LcmStore } from "../src/memory/lcm/store.js";
 import type { LcmSummarizer } from "../src/memory/lcm/summarizer.js";
-import type { LcmSummaryParentSnapshot } from "../src/memory/lcm/types.js";
 import { condenseViaLeaf, renderMessages, testLcmSource as source } from "./memory-fakes.js";
 
 async function tempDbPath(t: { after(fn: () => Promise<void>): void }): Promise<string> {
@@ -63,6 +62,7 @@ describe("LCM condense", () => {
 
 			const created = await condense({
 				segmentId,
+				summaryIds: idsAt(store, segmentId, 1),
 				depth: 1,
 				store,
 				summarizer,
@@ -113,8 +113,8 @@ describe("LCM condense", () => {
 			};
 
 			const config = { condenseGroupSize: 4, maxSummaryDepth: 3, condensedTargetTokens: 1, leafChunkTokens: 1 };
-			const created = await condense({ segmentId, depth: 1, store, summarizer, config });
-			created.push(...(await condense({ segmentId, depth: 2, store, summarizer, config })));
+			const created = await condense({ segmentId, summaryIds: idsAt(store, segmentId, 1), depth: 1, store, summarizer, config });
+			created.push(...(await condense({ segmentId, summaryIds: idsAt(store, segmentId, 2), depth: 2, store, summarizer, config })));
 
 			assert.equal(created.filter((summary) => summary.depth === 2).length, 4);
 			const depthThree = created.filter((summary) => summary.depth === 3);
@@ -151,6 +151,7 @@ describe("LCM condense", () => {
 			}
 			const created = await condense({
 				segmentId,
+				summaryIds: idsAt(store, segmentId, 1),
 				depth: 1,
 				store,
 				summarizer: {
@@ -202,6 +203,7 @@ describe("LCM condense", () => {
 			const previousSeen: Array<string | undefined> = [];
 			const created = await condense({
 				segmentId,
+				summaryIds: idsAt(store, segmentId, 1),
 				depth: 1,
 				store,
 				summarizer: {
@@ -214,10 +216,11 @@ describe("LCM condense", () => {
 					},
 				},
 				config: { condenseGroupSize: 2, maxSummaryDepth: 3, condensedTargetTokens: 1, leafChunkTokens: 1 },
+				previousSummary: "before",
 			});
 
 			assert.equal(created.length, 2);
-			assert.deepEqual(previousSeen, [undefined, "session 1"]);
+			assert.deepEqual(previousSeen, ["before", "session 1"]);
 		} finally {
 			store.close();
 		}
@@ -250,6 +253,7 @@ describe("LCM condense", () => {
 			let condensedInput = "";
 			await condense({
 				segmentId,
+				summaryIds: idsAt(store, segmentId, 1),
 				depth: 1,
 				store,
 				summarizer: {
@@ -302,7 +306,7 @@ describe("LCM condense", () => {
 		}
 	});
 
-	it("newSessionRetainDepth:2 end-to-end: build leaves + condensed depth-2 summary, close segment, retain; depth=2 survives with snapshot_json containing pruned children snapshots collapsed in", async (t) => {
+	it("newSessionRetainDepth:2 keeps the depth-2 summary and nothing of the leaves or messages under it", async (t) => {
 		const store = new LcmStore({ path: await tempDbPath(t) });
 		try {
 			const segmentId = "seg-retain";
@@ -345,16 +349,8 @@ describe("LCM condense", () => {
 			assert.deepEqual(store.listSummaries(segmentId).map((summary) => summary.id), [parentId]);
 			const parent = store.getSummary(parentId);
 			assert.equal(parent?.depth, 2);
-			const collapsed = parent?.snapshot as LcmSummaryParentSnapshot[] | null;
-			assert.equal(collapsed?.length, 4);
-			assert.deepEqual(
-				collapsed?.map((item) => item.text),
-				["leaf retained detail 0", "leaf retained detail 1", "leaf retained detail 2", "leaf retained detail 3"],
-			);
-			assert.deepEqual(
-				collapsed?.map((item) => item.snapshot?.[0]?.text),
-				["raw retained detail 0", "raw retained detail 1", "raw retained detail 2", "raw retained detail 3"],
-			);
+			assert.deepEqual(parent?.parents, []);
+			assert.doesNotMatch(JSON.stringify(store.db.prepare("SELECT * FROM lcm_summaries").all()), /retained detail/);
 		} finally {
 			store.close();
 		}
@@ -636,6 +632,10 @@ describe("LCM condense", () => {
 		}
 	});
 });
+
+function idsAt(store: LcmStore, segmentId: string, depth: number): number[] {
+	return store.listSummaries(segmentId).filter((summary) => summary.depth === depth).map((summary) => summary.id);
+}
 
 function nullIndexer() {
 	return {

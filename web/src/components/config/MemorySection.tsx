@@ -111,7 +111,7 @@ export function MemorySection({
             <Row label="condensed target" help="tokens each merged summary aims for.">{num("memory.lcm.condensedTargetTokens", { min: 1 }, compactionOff)}</Row>
             <Row label="condense group" help="fewest summaries folded into one at the next level.">{num("memory.lcm.condenseGroupSize", { min: 1 }, compactionOff)}</Row>
             <Row label="max depth" help="deepest summary-of-summaries.">{num("memory.lcm.maxSummaryDepth", { min: 1 }, compactionOff)}</Row>
-            <Row label="kept after /new" help="−1 keeps everything, 0 keeps every summary.">{num("memory.lcm.newSessionRetainDepth", { min: -1 }, compactionOff)}</Row>
+            <Row label="kept after /new" help="summaries at this depth or deeper open the new session; the rest is deleted. 0 keeps every summary, −1 keeps raw messages too.">{num("memory.lcm.newSessionRetainDepth", { min: -1 }, compactionOff)}</Row>
           </Rows>
         </Advanced>
       </Card>

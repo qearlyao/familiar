@@ -19,7 +19,10 @@ export interface LcmCondenseOptions {
 	store: LcmStore;
 	summarizer: LcmSummarizer;
 	config: LcmCondenseConfig;
-	candidateIds?: readonly number[];
+	/** adjacent summaries at `depth`, oldest first; ones carried over /new belong to earlier segments */
+	summaryIds: readonly number[];
+	/** the summary right before them in the context */
+	previousSummary?: string;
 	indexer?: ChunkIndexer;
 	signal?: AbortSignal;
 }
@@ -29,17 +32,12 @@ export async function condense(input: LcmCondenseOptions): Promise<StoredLcmSumm
 	const maxDepth = positiveInteger(input.config.maxSummaryDepth, "maxSummaryDepth");
 	if (input.depth >= maxDepth) return [];
 
-	const children = input.store
-		.listSummaries(input.segmentId)
-		.filter(
-			(summary) =>
-				summary.depth === input.depth &&
-				summary.status === "ready" &&
-				(input.candidateIds === undefined || input.candidateIds.includes(summary.id)) &&
-				input.store.getSummaryChildren(summary.id).length === 0,
-		)
-		.sort(compareCoverage);
+	const children = input.summaryIds.flatMap((id) => {
+		const summary = input.store.getSummary(id);
+		return summary?.status === "ready" && input.store.getSummaryChildren(id).length === 0 ? [summary] : [];
+	});
 
+	let previousSummary = input.previousSummary;
 	const created: StoredLcmSummary[] = [];
 	const minTokens = Math.max(input.config.condensedTargetTokens, Math.floor(input.config.leafChunkTokens * 0.1));
 	for (const group of groupChildren(children, groupSize, minTokens)) {
@@ -51,15 +49,13 @@ export async function condense(input: LcmCondenseOptions): Promise<StoredLcmSumm
 				targetTokens: input.config.condensedTargetTokens,
 				depth: input.depth + 1,
 				// Like lossless-claw, only the first condensed level reads the note before it.
-				previousSummary:
-					input.depth === 1
-						? precedingSessionSummaryText(input.store, input.segmentId, coversFromRecordId)
-						: undefined,
+				previousSummary: input.depth === 1 ? previousSummary : undefined,
 				summarizer: input.summarizer,
 				signal: input.signal,
 			}),
 			input.config.condensedTargetTokens,
 		);
+		previousSummary = text;
 		const id = input.store.insertSummary({
 			segmentId: input.segmentId,
 			depth: input.depth + 1,
@@ -119,14 +115,6 @@ function groupChildren(
 	return groups;
 }
 
-function compareCoverage(a: StoredLcmSummary, b: StoredLcmSummary): number {
-	return (
-		(a.coversFromRecordId ?? Number.MAX_SAFE_INTEGER) - (b.coversFromRecordId ?? Number.MAX_SAFE_INTEGER) ||
-		(a.coversToRecordId ?? Number.MAX_SAFE_INTEGER) - (b.coversToRecordId ?? Number.MAX_SAFE_INTEGER) ||
-		a.id - b.id
-	);
-}
-
 async function summarizeCondensedGroup(input: {
 	group: StoredLcmSummary[];
 	targetTokens: number;
@@ -162,25 +150,6 @@ function renderCondensedSummaryInput(group: readonly StoredLcmSummary[]): string
 				.join("\n"),
 		)
 		.join("\n\n");
-}
-
-function precedingSessionSummaryText(
-	store: LcmStore,
-	segmentId: string,
-	beforeRecordId: number | null,
-): string | undefined {
-	if (beforeRecordId === null) return undefined;
-	return store
-		.listSummaries(segmentId)
-		.filter(
-			(summary) =>
-				summary.depth === 2 &&
-				summary.status === "ready" &&
-				summary.coversToRecordId !== null &&
-				summary.coversToRecordId < beforeRecordId,
-		)
-		.sort(compareCoverage)
-		.at(-1)?.text;
 }
 
 function formatSummaryTimeRange(summary: StoredLcmSummary): string {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.3 - 2027-01-02
+
+### Changed
+
+- Drop the project's codename from the seeded `HEARTBEAT.md`. Existing workspaces keep their own copy.
+
+### Fixed
+
+- Update `ws`, the WebSocket library, to 8.23.4, past flaws that could let the other end of a connection crash Familiar or run it out of memory.
+
 ## 1.8.2 - 2027-01-02
 
 ### Added

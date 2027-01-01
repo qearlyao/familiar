@@ -6,11 +6,16 @@ import type { Config } from "../src/config/types.js";
 import { configWithDataDir, createTempDataDir } from "./helpers.js";
 
 describe("TTS config registry", () => {
-	it("validates and writes the voice call context and keep choice", async (t) => {
+	it("validates and writes the voice call language, context and keep choice", async (t) => {
 		const config = await configWithDataDir(t, await createTempDataDir(t));
+		const language = CONFIG_REGISTRY["web.voice_language"];
 		const keep = CONFIG_REGISTRY["web.voice_keep"];
 		const context = CONFIG_REGISTRY["web.voice_context_messages"];
 
+		assert.equal(language.read(config), "auto");
+		language.write(config, language.validate("en", config));
+		assert.equal(language.read(config), "en");
+		assert.throws(() => language.validate("english", config), /web\.voice_language must be one of: auto, en/);
 		keep.write(config, keep.validate("summary", config));
 		assert.equal(keep.read(config), "summary");
 		assert.throws(() => keep.validate("forever", config), /web\.voice_keep must be one of/);

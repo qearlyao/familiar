@@ -27,6 +27,7 @@ import {
 	THINKING_LEVELS,
 	TTS_PROVIDERS,
 	VOICE_KEEP_CHOICES,
+	VOICE_LANGUAGES,
 	WEB_AUTH_MODES,
 } from "./enums.js";
 import { interpolateValue } from "./interpolate.js";
@@ -82,6 +83,7 @@ export type {
 	TtsProvider,
 	TtsVoiceSettings,
 	VoiceKeep,
+	VoiceLanguage,
 	WebAuthMode,
 } from "./types.js";
 
@@ -476,6 +478,7 @@ export async function loadConfig(workspacePathInput: string): Promise<Config> {
 			port: readInteger(web.port, 8787, "web.port"),
 			authMode: readEnum(readOptionalString(web.auth_mode, "tailscale-only"), "web.auth_mode", WEB_AUTH_MODES),
 			voiceContextMessages: readInteger(web.voice_context_messages, 10, "web.voice_context_messages", 0),
+			voiceLanguage: readEnum(readOptionalString(web.voice_language, "auto"), "web.voice_language", VOICE_LANGUAGES),
 			voiceKeep: readEnum(readOptionalString(web.voice_keep, "ask"), "web.voice_keep", VOICE_KEEP_CHOICES),
 			bearerToken: readOptionalString(web.bearer_token, "") || undefined,
 			totpSecret: readOptionalString(web.totp_secret, "") || undefined,

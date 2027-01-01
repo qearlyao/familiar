@@ -15,6 +15,7 @@ import type {
 	ToolReach,
 	TtsProvider,
 	VoiceKeep,
+	VoiceLanguage,
 	WakeTrust,
 	WebAuthMode,
 } from "./types.js";
@@ -44,6 +45,7 @@ export const CRON_FREQUENCIES = [
 export const CRON_DELIVERY_MODES = ["queue", "follow_up"] as const satisfies readonly CronDeliveryMode[];
 export const WEB_AUTH_MODES = ["tailscale-only", "bearer", "public-2fa"] as const satisfies readonly WebAuthMode[];
 export const TTS_PROVIDERS = ["elevenlabs", "cartesia"] as const satisfies readonly TtsProvider[];
+export const VOICE_LANGUAGES = ["auto", "en"] as const satisfies readonly VoiceLanguage[];
 export const VOICE_KEEP_CHOICES = ["ask", "transcript", "summary", "discard"] as const satisfies readonly VoiceKeep[];
 export const IMAGE_GEN_APIS = [
 	"openrouter-images",

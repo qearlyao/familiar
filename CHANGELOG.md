@@ -5,6 +5,7 @@
 ### Added
 
 - Let outside things wake the agent. `POST /api/wake` takes an id and a text from any source with a key under `[wake.sources]`, and starts a turn in the main chat, where the WebUI marks it with a bell. Each source has its own key, repeats are ignored, bursts become one wake, and a wake waits until the agent is done with you. Text from `external` sources is marked as outside talk, not orders.
+- Choose the language you speak on voice calls, under "on a call" in the WebUI's voice settings or with `web.voice_language`. `auto`, the default, names no language and lets ElevenLabs work it out, as before; `en` tells it to expect English. A change applies from your next call.
 
 ### Changed
 

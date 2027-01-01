@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from "node:http";
 import type { Socket } from "node:net";
 
-import type { Config } from "../config/index.js";
+import type { Config, VoiceLanguage } from "../config/index.js";
 import { buildElevenLabsVoiceSettings } from "../media/tts.js";
 import { listVoices } from "../media/voice-list.js";
 import { isRecord } from "../util/guards.js";
@@ -42,7 +42,7 @@ function apiKey(config: Config): string {
 	return key;
 }
 
-export function buildElevenLabsRealtimeSttUrl(token: string, languageCode?: string): string {
+export function buildElevenLabsRealtimeSttUrl(token: string, language: VoiceLanguage): string {
 	const url = new URL(ELEVENLABS_STT_URL);
 	url.searchParams.set("model_id", STT_MODEL_ID);
 	url.searchParams.set("audio_format", "pcm_16000");
@@ -50,14 +50,9 @@ export function buildElevenLabsRealtimeSttUrl(token: string, languageCode?: stri
 	url.searchParams.set("end_of_turn_silence_ms", String(STT_LIKELY_END_SILENCE_MS));
 	url.searchParams.set("vad_silence_threshold_secs", String(STT_MAX_SILENCE_SECS));
 	url.searchParams.set("token", token);
-	const normalizedLanguageCode = normalizeElevenLabsLanguageCode(languageCode);
-	if (normalizedLanguageCode) url.searchParams.set("language_code", normalizedLanguageCode);
+	// with no code at all, ElevenLabs works the language out from the audio
+	if (language !== "auto") url.searchParams.set("language_code", language);
 	return url.toString();
-}
-
-export function normalizeElevenLabsLanguageCode(languageCode?: string | null): string | undefined {
-	const normalized = languageCode?.trim().toLowerCase();
-	return normalized && /^[a-z]{3}$/.test(normalized) ? normalized : undefined;
 }
 
 export function buildElevenLabsRealtimeTtsUrl(config: Config): string {
@@ -261,7 +256,7 @@ export function attachWebSocketVoice(
 					sttReady ??= (async () => {
 						const token = await createSttToken(key);
 						const connection = await openUpstream(
-							buildElevenLabsRealtimeSttUrl(token, url.searchParams.get("language_code") ?? undefined),
+							buildElevenLabsRealtimeSttUrl(token, options.config.web.voiceLanguage),
 							"STT",
 						);
 						stt = connection;

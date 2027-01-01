@@ -328,11 +328,11 @@ export function streamUrl(channelKey?: string): string {
   return socketUrl("stream", channelKey ? `?channelKey=${encodeURIComponent(channelKey)}` : "");
 }
 
-export function voiceUrl(languageCode?: string): string {
-  return socketUrl("voice", languageCode ? `?language_code=${encodeURIComponent(languageCode)}` : "");
-}
+export const voiceUrl = (): string => socketUrl("voice");
 
 export const browserUrl = (): string => socketUrl("browser");
+
+export type VoiceLanguage = "auto" | "en";
 
 export type VoiceKeep = "ask" | "transcript" | "summary" | "discard";
 
@@ -713,6 +713,7 @@ export type ConfigKey =
   | "heartbeat.idleThresholdMs"
   | "heartbeat.intervalMs"
   | "web.voice_context_messages"
+  | "web.voice_language"
   | "web.voice_keep"
   | "tts.provider"
   | "tts.voice_id"
@@ -766,6 +767,7 @@ export interface ConfigPayload {
     "heartbeat.idleThresholdMs": ConfigValue<number>;
     "heartbeat.intervalMs": ConfigValue<number>;
     "web.voice_context_messages": ConfigValue<number>;
+    "web.voice_language": ConfigValue<VoiceLanguage>;
     "web.voice_keep": ConfigValue<VoiceKeep>;
     "tts.provider": ConfigValue<TtsProvider>;
     "tts.voice_id": ConfigValue<string>;

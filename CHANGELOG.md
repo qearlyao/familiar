@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.2 - 2027-01-02
 
 ### Added
 
@@ -12,12 +12,15 @@
 - Voice calls now hear you with ElevenLabs' Scribe v3 Live instead of Scribe v2 Realtime. It judges from your words whether you've finished, so a complete sentence is answered sooner, and a pause mid-thought gets 2 seconds instead of 1.2 before the agent takes its turn.
 - `/new` keeps every summary by default: `memory.lcm.new_session_retain_depth` is now `0` instead of `2`. A config that sets it keeps its own value; set it above `max_summary_depth` for a blank start.
 - `/new` no longer leaves copies of the deleted messages stored beside the summaries it keeps. Copies already stored are removed the first time this version starts.
+- Update pi to 1.11.0. Claude Opus 5.6, Claude Sonnet 5.6 and Gemini Helium join the model catalog, and `gemini-flash-latest` and `gemini-flash-lite-latest` get their own thinking levels and prices.
+- When the agent directly calls a tool only codemode scripts can reach, the error now shows how to call it from a script instead of saying the tool wasn't found.
 
 ### Fixed
 
 - Open the session after `/new` with the summaries it keeps. They used to stay searchable but never reached the new session, whatever `new_session_retain_depth` said.
 - Clear the WebUI's context ring as soon as you start a new chat, instead of showing the last session's numbers until the next reply.
 - Start again after a power cut or crash that damages the end of a chat log. Familiar used to exit on the unreadable line at every start; it now logs and skips it, and writes the next record on a line of its own. An unreadable `scheduler/cron-state.json` no longer stops startup either: the scheduler starts from empty state, and the file is now flushed to disk before it replaces the old one.
+- Lower the WebUI's room bar on phones toward the home indicator, so it and the composer no longer sit so high on the screen.
 
 ## 1.8.1 - 2026-12-19
 

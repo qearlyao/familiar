@@ -30,6 +30,8 @@ export interface WakeSourceConfig {
 	minIntervalMs: number;
 }
 export type WebAuthMode = "tailscale-only" | "bearer" | "public-2fa";
+/** what you speak on a call: a code ElevenLabs takes, or auto to let it work the language out */
+export type VoiceLanguage = "auto" | "en";
 /** what a finished voice call leaves in the chat, or "ask" to decide each time */
 export type VoiceKeep = "ask" | "transcript" | "summary" | "discard";
 export type TtsProvider = "elevenlabs" | "cartesia";
@@ -114,6 +116,7 @@ export interface Config {
 		authMode: WebAuthMode;
 		/** how many recent main-chat messages open a voice call */
 		voiceContextMessages: number;
+		voiceLanguage: VoiceLanguage;
 		voiceKeep: VoiceKeep;
 		bearerToken?: string;
 		totpSecret?: string;

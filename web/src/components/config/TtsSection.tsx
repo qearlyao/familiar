@@ -47,7 +47,7 @@ export function TtsSection({
   );
 }
 
-/** a call is its own conversation: how much of the chat it starts with, and what it leaves behind */
+/** a call is its own conversation: what you speak on it, how much of the chat it starts with, and what it leaves behind */
 export function VoiceCallSection({
   values,
   disabled,
@@ -60,6 +60,18 @@ export function VoiceCallSection({
   return (
     <Card title="on a call">
       <Rows>
+        <Row label="you speak" help="auto lets 11labs work the language out.">
+          <EnumToggle
+            value={values?.["web.voice_language"].value}
+            options={[
+              { value: "auto", label: "auto" },
+              { value: "en", label: "english" },
+            ]}
+            ariaPrefix="language you speak on a call"
+            disabled={disabled}
+            onChange={(next) => void onChange("web.voice_language", next)}
+          />
+        </Row>
         <Row label="chat context messages" help="how much of the chat a call starts with.">
           <NumberInput value={values?.["web.voice_context_messages"].value} min={0} max={200} disabled={disabled} onCommit={(next) => onChange("web.voice_context_messages", next)} />
         </Row>

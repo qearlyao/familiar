@@ -7,10 +7,11 @@ import {
 	TOOL_REACHES,
 	TTS_PROVIDERS,
 	VOICE_KEEP_CHOICES,
+	VOICE_LANGUAGES,
 } from "./enums.js";
 import { clearConfigOverride, loadConfigOverrides, setConfigOverride } from "./overrides.js";
 import { readCronJobs } from "./sections.js";
-import type { Config, ToolReach, TtsProvider, VoiceKeep } from "./types.js";
+import type { Config, ToolReach, TtsProvider, VoiceKeep, VoiceLanguage } from "./types.js";
 
 export type ConfigKey =
 	| "discord.enabled"
@@ -23,6 +24,7 @@ export type ConfigKey =
 	| "heartbeat.idleThresholdMs"
 	| "heartbeat.intervalMs"
 	| "web.voice_context_messages"
+	| "web.voice_language"
 	| "web.voice_keep"
 	| "tts.provider"
 	| "tts.voice_id"
@@ -78,6 +80,12 @@ function requireString(value: unknown, key: string, allowEmpty = false): string 
 	const trimmed = value.trim();
 	if (!allowEmpty && !trimmed) throw new Error(`${key} must not be empty`);
 	return trimmed;
+}
+
+function requireEnum<T extends string>(value: unknown, key: string, options: readonly T[]): T {
+	const match = options.find((option) => option === value);
+	if (match === undefined) throw new Error(`${key} must be one of: ${options.join(", ")}`);
+	return match;
 }
 
 function requirePositiveInt(value: unknown, key: string): number {
@@ -211,26 +219,23 @@ export const CONFIG_REGISTRY: Record<ConfigKey, RegistryEntry> = {
 			config.web.voiceContextMessages = value as number;
 		},
 	},
+	"web.voice_language": {
+		read: (config) => config.web.voiceLanguage,
+		validate: (value) => requireEnum(value, "web.voice_language", VOICE_LANGUAGES),
+		write: (config, value) => {
+			config.web.voiceLanguage = value as VoiceLanguage;
+		},
+	},
 	"web.voice_keep": {
 		read: (config) => config.web.voiceKeep,
-		validate: (value) => {
-			if (typeof value !== "string" || !(VOICE_KEEP_CHOICES as readonly string[]).includes(value)) {
-				throw new Error(`web.voice_keep must be one of: ${VOICE_KEEP_CHOICES.join(", ")}`);
-			}
-			return value;
-		},
+		validate: (value) => requireEnum(value, "web.voice_keep", VOICE_KEEP_CHOICES),
 		write: (config, value) => {
 			config.web.voiceKeep = value as VoiceKeep;
 		},
 	},
 	"tts.provider": {
 		read: (config) => config.tts.provider,
-		validate: (value) => {
-			if (typeof value !== "string" || !(TTS_PROVIDERS as readonly string[]).includes(value)) {
-				throw new Error(`tts.provider must be one of: ${TTS_PROVIDERS.join(", ")}`);
-			}
-			return value;
-		},
+		validate: (value) => requireEnum(value, "tts.provider", TTS_PROVIDERS),
 		write: (config, value) => {
 			config.tts.provider = value as TtsProvider;
 		},

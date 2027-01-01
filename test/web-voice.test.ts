@@ -5,7 +5,6 @@ import {
 	buildElevenLabsRealtimeSttUrl,
 	buildElevenLabsRealtimeTtsInit,
 	buildElevenLabsRealtimeTtsUrl,
-	normalizeElevenLabsLanguageCode,
 	normalizeSpeechEvent,
 } from "../src/web/voice.js";
 import { configWithDataDir } from "./helpers.js";
@@ -21,16 +20,16 @@ describe("web voice protocol", () => {
 			},
 		});
 
-		const stt = new URL(buildElevenLabsRealtimeSttUrl("secret", "zho"));
+		const stt = new URL(buildElevenLabsRealtimeSttUrl("secret", "en"));
 		assert.equal(stt.searchParams.get("model_id"), "scribe_v3_live");
 		assert.equal(stt.searchParams.get("audio_format"), "pcm_16000");
 		assert.equal(stt.searchParams.get("commit_strategy"), "turn_prediction");
 		assert.equal(stt.searchParams.get("end_of_turn_silence_ms"), "1200");
 		assert.equal(stt.searchParams.get("vad_silence_threshold_secs"), "2");
-		assert.equal(stt.searchParams.get("language_code"), "zho");
+		assert.equal(stt.searchParams.get("language_code"), "en");
 		assert.equal(stt.searchParams.get("token"), "secret");
-		assert.equal(normalizeElevenLabsLanguageCode("en-US"), undefined);
-		assert.equal(normalizeElevenLabsLanguageCode("ENG"), "eng");
+		// auto sends no language at all, so ElevenLabs detects it
+		assert.equal(new URL(buildElevenLabsRealtimeSttUrl("secret", "auto")).searchParams.has("language_code"), false);
 
 		const tts = new URL(buildElevenLabsRealtimeTtsUrl(config));
 		assert.equal(tts.pathname, "/v1/text-to-dialogue/stream-input");

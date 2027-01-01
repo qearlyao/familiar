@@ -158,10 +158,10 @@ describe("wake runner", () => {
 	it("turns a sender away when too much is waiting", async (t) => {
 		const { runner } = harness(t, await wakeConfig(t, 60_000));
 		await runner.start();
-		const results: WakeRingResult[] = [];
-		for (let index = 0; index < 5; index++) {
-			results.push(await runner.ring("lobby", { id: `${index}`, text: "x".repeat(16_000) }));
-		}
+		// all at once, so no wake can empty the queue between two rings
+		const results = await Promise.all(
+			Array.from({ length: 5 }, (_, index) => runner.ring("lobby", { id: `${index}`, text: "x".repeat(16_000) })),
+		);
 		assert.deepEqual(results, ["queued", "queued", "queued", "queued", "full"]);
 	});
 
